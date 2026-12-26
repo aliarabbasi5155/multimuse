@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-widen"
+description = "Enables the widen command without any pre-configured scope."
+commands.allow = ["widen"]
+
+[[permission]]
+identifier = "deny-widen"
+description = "Denies the widen command without any pre-configured scope."
+commands.deny = ["widen"]

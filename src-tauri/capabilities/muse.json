@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "muse-pages",
+  "description": "Muse's own pages may only report their state (and answers to the control API).",
+  "windows": ["main"],
+  "remote": { "urls": ["https://muse.ai/*", "https://*.muse.ai/*"] },
+  "permissions": ["allow-report"]
+}

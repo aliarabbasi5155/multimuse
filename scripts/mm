@@ -1,0 +1,16 @@
+#!/bin/sh
+# Talk to a running MultiMuse through its local control API (127.0.0.1:8160, token in the app's folder).
+#   scripts/mm state                 accounts, the one on screen, each page's state
+#   scripts/mm select <id>           show an account
+#   scripts/mm home <id>             send an account back to Muse's home page
+#   echo 'return document.title' | scripts/mm eval <id>    run code in an account's page, print what it returns
+set -e
+TOKEN=$(cat "$HOME/Library/Application Support/com.multimuse.desktop/control-token")
+URL=http://127.0.0.1:8160
+case "$1" in
+  state) curl -s -H "Authorization: Bearer $TOKEN" "$URL/state" ;;
+  select|home) curl -s -X POST -H "Authorization: Bearer $TOKEN" "$URL/$1/$2" ;;
+  eval) curl -s -m 40 -H "Authorization: Bearer $TOKEN" --data-binary @- "$URL/eval/$2" ;;
+  *) sed -n '2,7p' "$0"; exit 1 ;;
+esac
+echo
