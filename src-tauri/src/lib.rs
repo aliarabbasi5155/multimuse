@@ -17,8 +17,10 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUr
 const NARROW: f64 = 76.0;
 const WIDE: f64 = 300.0;
 const HOME: &str = "https://muse.ai/";
-/// MultiMuse's control port in ~/Repos/LocalCaddy/ports.toml (127.0.0.1 only, token required).
-const CONTROL_PORT: u16 = 8160;
+/// Control API ports (127.0.0.1 only, token required): the dev build ("MultiMuse Dev", identifier ending in
+/// `.dev`, where the API is on) and the public app (off unless turned on in settings.json).
+const DEV_CONTROL_PORT: u16 = 8160;
+const APP_CONTROL_PORT: u16 = 8162;
 const BRIDGE: &str = include_str!("bridge.js");
 /// Muse's site expects a full browser; a bare WebKit view lacks the Safari part of the user agent.
 #[cfg(target_os = "macos")]
@@ -36,6 +38,27 @@ pub struct Account {
     pub color: String,
     /// The browsing profile's id (a UUID): the account's sign-in lives there.
     pub profile: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Settings {
+    pub control_api: bool,
+    pub control_port: u16,
+}
+
+fn is_dev_build(app: &AppHandle) -> bool {
+    app.config().identifier.ends_with(".dev")
+}
+
+fn load_settings(app: &AppHandle) -> Settings {
+    let path = data_dir(app).join("settings.json");
+    if let Some(s) = fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+        return s;
+    }
+    let dev = is_dev_build(app);
+    let s = Settings { control_api: dev, control_port: if dev { DEV_CONTROL_PORT } else { APP_CONTROL_PORT } };
+    let _ = fs::write(&path, serde_json::to_string_pretty(&s).unwrap_or_default());
+    s
 }
 
 #[derive(Default)]
@@ -269,9 +292,13 @@ fn eval_in(app: &AppHandle, id: &str, src: &str) -> Value {
 }
 
 fn control_api(app: AppHandle) {
+    let settings = load_settings(&app);
+    if !settings.control_api {
+        return;
+    }
     let token = format!("Bearer {}", control_token(&app));
     std::thread::spawn(move || {
-        let server = match tiny_http::Server::http(("127.0.0.1", CONTROL_PORT)) {
+        let server = match tiny_http::Server::http(("127.0.0.1", settings.control_port)) {
             Ok(s) => s,
             Err(e) => return eprintln!("MultiMuse control API is off: {e}"),
         };
