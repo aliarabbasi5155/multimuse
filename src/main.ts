@@ -343,7 +343,7 @@ function wireScreen() {
       const when = await invoke<string>("test_notification");
       out.textContent =
         when === "later"
-          ? "Switch to another app now: it arrives in 5 seconds. (On this Mac, notifications show only while MultiMuse isn't the app in front.)"
+          ? "Now click another app (for example Finder): the test notification shows the moment MultiMuse isn't in front. That's when macOS shows MultiMuse's notifications."
           : "Sent. It should appear in a second or two.";
     } catch (err) {
       out.textContent = `It could not be sent: ${err}`;

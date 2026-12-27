@@ -714,10 +714,20 @@ pub async fn resize_panes(app: AppHandle, axis: String, sizes: Vec<f64>, done: b
 #[tauri::command]
 pub async fn test_notification(app: AppHandle) -> Result<String, String> {
     if crate::notify::legacy() {
+        // macOS shows these only while MultiMuse is not the app in front: send it the moment you switch away.
+        // The button was just clicked, so the window is in use (its focus event may not have come yet).
+        app.state::<Shared>().focused.store(true, Ordering::SeqCst);
         let app2 = app.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(5));
-            let _ = crate::notify::show(&app2, None, "MultiMuse", "Notifications work. You get one like this when a Muse replies in an account you aren't looking at.");
+            let s = app2.state::<Shared>();
+            for _ in 0..240 {
+                if !s.focused.load(Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                    let _ = crate::notify::show(&app2, None, "MultiMuse", "Notifications work. You get one like this when a Muse replies in an account you aren't looking at.");
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
         });
         return Ok("later".into());
     }
