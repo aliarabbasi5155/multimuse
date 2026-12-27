@@ -1,12 +1,19 @@
-//! System notifications. On macOS through Apple's UserNotifications framework (the notification plugin's older
-//! mechanism is dropped silently by current macOS): MultiMuse asks for permission once, shows its notifications
-//! also while it is the app in front, and clicking one shows the account it is about. Elsewhere: the plugin.
+//! System notifications. On macOS through Apple's UserNotifications framework when macOS allows it (builds signed
+//! by a registered developer): shown also while MultiMuse is in front, a click shows the account. Unsigned builds
+//! fall back to the notification plugin's older mechanism, which macOS shows only while MultiMuse is not in front.
+//! Elsewhere: the plugin.
 
 #[cfg(not(target_os = "macos"))]
 use tauri::AppHandle;
 
 #[cfg(not(target_os = "macos"))]
 pub fn init(_app: &AppHandle) {}
+
+/// Notifications show only while MultiMuse is not the app in front (unsigned macOS builds).
+#[cfg(not(target_os = "macos"))]
+pub fn legacy() -> bool {
+    false
+}
 
 #[cfg(not(target_os = "macos"))]
 pub fn show(app: &AppHandle, _account: Option<&str>, title: &str, body: &str) -> Result<(), String> {
@@ -15,7 +22,7 @@ pub fn show(app: &AppHandle, _account: Option<&str>, title: &str, body: &str) ->
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{init, show};
+pub use mac::{init, legacy, show};
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -92,11 +99,20 @@ mod mac {
         center().setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         // The center keeps only a weak reference: the delegate lives as long as the app.
         std::mem::forget(delegate);
-        let done = RcBlock::new(|_granted: Bool, _err: *mut NSError| {});
+        std::thread::spawn(legacy);
+    }
+
+    /// Asks macOS for permission and waits for the answer: (allowed, why not).
+    fn request() -> (bool, Option<String>) {
+        let (tx, rx) = mpsc::channel();
+        let done = RcBlock::new(move |granted: Bool, err: *mut NSError| {
+            let _ = tx.send((granted.as_bool(), unsafe { err.as_ref() }.map(|e| format!("{} ({})", e.localizedDescription(), e.code()))));
+        });
         center().requestAuthorizationWithOptions_completionHandler(
             UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge,
             &done,
         );
+        rx.recv_timeout(Duration::from_secs(60)).unwrap_or((false, Some("no answer from macOS".into())))
     }
 
     fn status() -> Option<UNAuthorizationStatus> {
@@ -110,15 +126,20 @@ mod mac {
 
     /// Shows a notification. `account`: the account it is about (clicking it shows that account); a newer one for
     /// the same account replaces the older. An error says what to change when macOS won't show it.
-    pub fn show(_app: &AppHandle, account: Option<&str>, title: &str, body: &str) -> Result<(), String> {
-        match status() {
-            Some(UNAuthorizationStatus::Denied) => {
-                return Err("macOS has notifications off for MultiMuse: turn them on in System Settings → Notifications → MultiMuse.".into())
-            }
-            Some(UNAuthorizationStatus::NotDetermined) => {
-                return Err("macOS hasn't asked yet: restart MultiMuse and choose Allow when it asks.".into())
-            }
-            _ => {}
+    /// macOS gives Apple's framework only to apps signed by a registered developer; others get "not allowed"
+    /// and use the older mechanism, which macOS shows only while MultiMuse is not the app in front.
+    pub fn legacy() -> bool {
+        static LEGACY: OnceLock<bool> = OnceLock::new();
+        *LEGACY.get_or_init(|| match status() {
+            Some(UNAuthorizationStatus::Denied) | Some(UNAuthorizationStatus::NotDetermined) | None => !request().0,
+            _ => false,
+        })
+    }
+
+    pub fn show(app: &AppHandle, account: Option<&str>, title: &str, body: &str) -> Result<(), String> {
+        if legacy() {
+            use tauri_plugin_notification::NotificationExt;
+            return app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string());
         }
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));

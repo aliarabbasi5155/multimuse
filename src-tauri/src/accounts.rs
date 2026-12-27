@@ -709,14 +709,25 @@ pub async fn resize_panes(app: AppHandle, axis: String, sizes: Vec<f64>, done: b
     resize(&app, &axis, sizes, done);
 }
 
+/// A test notification. Where macOS shows notifications only while MultiMuse is not in front, it comes after a few
+/// seconds (switch to another app meanwhile) and the answer says so ("later").
 #[tauri::command]
-pub async fn test_notification(app: AppHandle) -> Result<(), String> {
+pub async fn test_notification(app: AppHandle) -> Result<String, String> {
+    if crate::notify::legacy() {
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            let _ = crate::notify::show(&app2, None, "MultiMuse", "Notifications work. You get one like this when a Muse replies in an account you aren't looking at.");
+        });
+        return Ok("later".into());
+    }
     crate::notify::show(
         &app,
         None,
         "MultiMuse",
         "Notifications work. You get one like this when a Muse replies in an account you aren't looking at.",
     )
+    .map(|_| "now".into())
 }
 
 fn new_id(list: &[Account], name: &str) -> String {
