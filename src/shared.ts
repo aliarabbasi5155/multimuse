@@ -2,8 +2,13 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type Account = { id: string; name: string; color: string };
+/** Does Muse's page still have what MultiMuse relies on (see bridge.js)? Missing off Muse's main page. */
+export type Compat = { state: "signed-in" | "signed-out" | "loading" | "unknown"; replies: "ok" | "broken" | "unknown" };
 /** What an account's Muse page reports. `back` / `forward` are missing when the page cannot tell. */
-export type Status = { url?: string; title?: string; needsLogin?: boolean; back?: boolean; forward?: boolean };
+export type Status = { url?: string; title?: string; needsLogin?: boolean; back?: boolean; forward?: boolean; compat?: Compat | null };
+
+/** The project's home: releases (the phone apps), issues. */
+export const PROJECT = "https://github.com/aliarabbasi5155/multimuse";
 export type Settings = {
   notifications: boolean;
   notification_preview: boolean;
@@ -64,6 +69,9 @@ export const ICONS = {
   grid: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12 4.5v15M3.5 12h17"/>'),
   home: svg('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'),
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+  phone: svg('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>'),
+  check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2),
+  alert: svg('<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/>'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
   lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   layers: svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>'),

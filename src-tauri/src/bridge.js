@@ -19,12 +19,36 @@
   // ---- page state: signed in or not ----
   let last = "";
   let signedIn = false;
+  // ---- compatibility: does Muse's page still have what MultiMuse relies on? ----
+  // Keep in step with the other bridge copy (mobile/android/app/src/main/assets/bridge.js) and scripts/muse-check.mjs. On Muse's main page:
+  // - "state": signed in (the message box), signed out (the sign-in text), or "unknown" when neither shows for
+  //   30 seconds: then MultiMuse can't tell whether the account is signed in.
+  // - "replies": "ok" when messages carry data-message-role / data-message-id (reply notifications read them),
+  //   "broken" when Muse shows messages (their screen-reader labels) but none carries them, else "unknown".
+  let unknownSince = 0;
+  function compat(needsLogin) {
+    if (location.pathname !== "/") { unknownSince = 0; return null; }
+    let state = signedIn ? "signed-in" : needsLogin ? "signed-out" : "";
+    if (!state) {
+      unknownSince = unknownSince || Date.now();
+      state = Date.now() - unknownSince > 30000 ? "unknown" : "loading";
+    } else unknownSince = 0;
+    let replies = "unknown";
+    if (signedIn) {
+      const marked = document.querySelectorAll('[data-message-role="assistant"][data-message-id]').length;
+      const labelled = !marked && [...document.querySelectorAll(".sr-only")].some((e) => /^(User|Assistant) message:/i.test(e.textContent || ""));
+      replies = marked ? "ok" : labelled ? "broken" : "unknown";
+    }
+    return { state, replies };
+  }
+
   function status() {
     // Signed in = the chat's message box is there. Only without one is the page's text read (that is slow on a
     // long chat): the sign-in page says "Log in or create an account".
     signedIn = !!document.querySelector('textarea, [contenteditable="true"]');
     const text = signedIn || !document.body ? "" : document.body.innerText.slice(0, 4000);
-    const s = { url: location.href, title: document.title, needsLogin: !signedIn && /Log in or create an account/i.test(text) };
+    const needsLogin = !signedIn && /Log in or create an account/i.test(text);
+    const s = { url: location.href, title: document.title, needsLogin, compat: compat(needsLogin) };
     // Whether back / forward lead anywhere (browsers with the Navigation API).
     const nav = window.navigation;
     if (nav && "canGoBack" in nav) { s.back = nav.canGoBack; s.forward = nav.canGoForward; }

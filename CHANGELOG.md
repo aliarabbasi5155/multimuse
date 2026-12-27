@@ -14,6 +14,10 @@
 - Accounts not on screen keep running: a notification and a Dock badge when a Muse replies there.
 - Menu with shortcuts: ⌘1–9 accounts, Ctrl+Tab next, ⌘N add, ⌘E edit, ⌘R reload, ⌘[ ⌘] back/forward.
 - Settings: notifications (with a test button), reply preview, local control API (off by default).
+- Muse compatibility: every signed-in account is checked for changes to Muse's site that would break
+  MultiMuse (sign-in detection, reply notifications); a notification and Settings say so. Maintainers also
+  run `scripts/muse-check.mjs` daily.
+- Settings and the welcome screen point to the Android app (iPhone coming).
 - Light on the computer: the live avatars and the reply check cost a fraction of what they did in early builds.
 - Remembers the window's size and place; one copy of the app at a time; closing the window on macOS keeps it running.
 
