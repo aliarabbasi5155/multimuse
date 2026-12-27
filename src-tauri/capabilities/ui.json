@@ -3,7 +3,7 @@
   "identifier": "ui",
   "description": "Our own pages (the rail and the bar): every MultiMuse command.",
   "windows": ["main"],
-  "webviews": ["rail", "bar"],
+  "webviews": ["rail", "bar-0", "bar-1", "bar-2", "bar-3"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
@@ -11,6 +11,8 @@
     "allow-select",
     "allow-nav",
     "allow-overlay",
+    "allow-layout-mode",
+    "allow-focus-pane",
     "allow-add",
     "allow-update",
     "allow-remove",

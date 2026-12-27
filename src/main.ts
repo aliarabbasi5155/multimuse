@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Menu } from "@tauri-apps/api/menu";
-import { Account, ICONS, LOGO, PALETTE, Settings, State, colorOf, esc, getState } from "./shared";
+import { Account, ICONS, LOGO, PALETTE, Settings, State, colorOf, esc, face, getState, updateFace } from "./shared";
 
 const root = document.getElementById("app")!;
 let state: State;
@@ -29,9 +29,10 @@ async function openScreen(s: string | null) {
 function railItem(a: Account, i: number): string {
   const unread = state.unread[a.id] ?? 0;
   const signedOut = state.status[a.id]?.needsLogin;
-  const tip = [a.name, a.login, signedOut ? "Not signed in" : "", i < 9 ? `⌘${i + 1}` : ""].filter(Boolean).join("\n");
-  return `<button class="acct ${a.id === state.current ? "on" : ""}" draggable="true" data-id="${esc(a.id)}" title="${esc(tip)}">
-      <span class="avatar" style="--c:${esc(colorOf(a, i))}">${esc(a.name.slice(0, 1).toUpperCase())}
+  const tip = [a.name, signedOut ? "Not signed in" : "", i < 9 ? `⌘${i + 1}` : ""].filter(Boolean).join("\n");
+  const shown = state.panes.ids.includes(a.id) && state.panes.ids.length > 1;
+  return `<button class="acct ${a.id === state.current ? "on" : ""} ${shown ? "shown" : ""}" draggable="true" data-id="${esc(a.id)}" title="${esc(tip)}">
+      <span class="avatar" style="--c:${esc(colorOf(a, i))}">${face(a, i, state.avatars)}
         ${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}
         ${signedOut ? `<span class="signed-out"></span>` : ""}
       </span>
@@ -44,6 +45,7 @@ function renderRail(): string {
       <div class="rail-top" data-tauri-drag-region></div>
       <nav class="accounts">${state.accounts.map(railItem).join("")}</nav>
       <div class="rail-tools">
+        ${state.accounts.length > 1 ? `<button class="tool" id="layout" title="Layout: one account, side by side, stacked…">${ICONS.layout}</button>` : ""}
         <button class="tool" id="add" title="Add account (⌘N)">${ICONS.plus}</button>
         <button class="tool" id="settings" title="Settings (⌘,)">${ICONS.gear}</button>
       </div>
@@ -57,6 +59,18 @@ async function accountMenu(id: string) {
       { id: "reload", text: "Reload", action: () => invoke("select", { id }).then(() => invoke("nav", { action: "reload" })) },
       { id: "home", text: "Muse home", action: () => invoke("select", { id }).then(() => invoke("nav", { action: "home" })) },
     ],
+  });
+  await menu.popup();
+}
+
+async function layoutMenu() {
+  const menu = await Menu.new({
+    items: state.layouts.map((l, i) => ({
+      id: l.id,
+      text: `${l.id === state.panes.mode ? "✓ " : "   "}${l.name}`,
+      accelerator: `CmdOrCtrl+Alt+${i + 1}`,
+      action: () => invoke("layout_mode", { mode: l.id }),
+    })),
   });
   await menu.popup();
 }
@@ -91,6 +105,7 @@ function wireRail() {
       nav.insertBefore(src, kids.indexOf(src) < kids.indexOf(b) ? b.nextSibling : b);
     });
   });
+  root.querySelector("#layout")?.addEventListener("click", layoutMenu);
   root.querySelector("#add")?.addEventListener("click", () => openScreen("add"));
   root.querySelector("#settings")?.addEventListener("click", () => openScreen("settings"));
 }
@@ -139,10 +154,7 @@ function accountForm(a?: Account): string {
     editing ? "Edit account" : "Add a Muse account",
     `<form id="account-form">
       <label>Name<input name="name" required maxlength="40" placeholder="Work, Personal, Research…" value="${esc(a?.name ?? "")}" autofocus /></label>
-      <label><span>Sign-in email or phone <span class="opt">optional</span></span>
-        <input name="login" placeholder="you@example.com" value="${esc(a?.login ?? "")}" autocomplete="off" />
-        <small>Typed into Muse's sign-in page for you, so you only enter the code Muse sends. Kept on this computer.</small>
-      </label>
+      <small class="hint">After you add it, sign in to Muse in its page. Its picture here then follows the account's own Muse avatar.</small>
       <label>Colour${swatches(color)}<input type="hidden" name="color" value="${esc(color)}" /></label>
       <p class="error" id="form-error"></p>
       <div class="actions">
@@ -179,6 +191,7 @@ function settingsScreen(): string {
     [`${mod}R`, "Reload"],
     [`${mod}[ / ${mod}]`, "Back / forward"],
     [`${mod}Shift+H`, "Muse home"],
+    [`${mod}${state.platform === "macos" ? "⌥" : "Alt+"}1 … 5`, "Layout: one, side by side, stacked, three, grid"],
   ];
   return shell(
     "Settings",
@@ -219,15 +232,14 @@ function wireScreen() {
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const f = new FormData(form);
-      const fields = { name: String(f.get("name")), login: String(f.get("login")), color: String(f.get("color")) };
+      const fields = { name: String(f.get("name")), color: String(f.get("color")) };
       try {
         if (screen?.startsWith("edit:")) {
           const id = screen.slice(5);
-          const note = state.accounts.find((a) => a.id === id)?.note ?? "";
-          await invoke("update", { id, note, ...fields });
+          await invoke("update", { id, ...fields });
           await invoke("select", { id });
         } else {
-          await invoke("add", { note: "", ...fields });
+          await invoke("add", fields);
         }
         screen = null;
         await refresh();
@@ -281,6 +293,10 @@ listen("changed", async () => {
   if (!state.accounts.length) screen = "welcome";
   else if (!state.overlay) screen = null;
   render(false);
+});
+listen<{ account: string; img: string }>("avatar", (e) => {
+  if (state) state.avatars[e.payload.account] = e.payload.img;
+  updateFace(e.payload.account, e.payload.img);
 });
 listen<string>("screen", (e) => {
   screen = e.payload;

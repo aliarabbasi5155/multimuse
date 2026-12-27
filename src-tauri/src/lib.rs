@@ -59,9 +59,14 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&item(app, "forward", "Forward", Some("CmdOrCtrl+]"))?)
         .item(&item(app, "reload", "Reload", Some("CmdOrCtrl+R"))?)
         .item(&item(app, "home", "Muse Home", Some("CmdOrCtrl+Shift+H"))?)
-        .separator()
-        .fullscreen()
-        .build()?;
+        .separator();
+    let mode = app.state::<Shared>().panes.lock().unwrap().mode.clone();
+    let mut view = view;
+    for (i, (id, name)) in accounts::LAYOUTS.iter().enumerate() {
+        let text = if *id == mode { format!("✓ {name}") } else { name.to_string() };
+        view = view.item(&item(app, &format!("layout:{id}"), &text, Some(&format!("CmdOrCtrl+Alt+{}", i + 1)))?);
+    }
+    let view = view.separator().fullscreen().build()?;
     let mut acc = SubmenuBuilder::new(app, "Accounts")
         .item(&item(app, "add", "Add Account…", Some("CmdOrCtrl+N"))?)
         .item(&item(app, "edit", "Edit This Account…", Some("CmdOrCtrl+E"))?)
@@ -88,14 +93,17 @@ fn on_menu(app: &AppHandle, id: &str) {
         "settings" => accounts::show_screen(app, "settings"),
         "add" => accounts::show_screen(app, "add"),
         "edit" => {
-            let cur = app.state::<Shared>().current.lock().unwrap().clone();
-            if let Some(cur) = cur {
+            if let Some(cur) = accounts::current(app) {
                 accounts::show_screen(app, &format!("edit:{cur}"));
             }
         }
         "next" => accounts::step_account(app, 1),
         "prev" => accounts::step_account(app, -1),
         "back" | "forward" | "reload" | "home" => accounts::navigate_current(app, id),
+        _ if id.starts_with("layout:") => {
+            accounts::set_layout(app, &id[7..]);
+            refresh_menu(app);
+        }
         _ => {
             if let Some(i) = id.strip_prefix("acct:").and_then(|n| n.parse::<usize>().ok()) {
                 accounts::select_index(app, i);
@@ -120,19 +128,22 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     let window = builder.build()?;
     window.add_child(WebviewBuilder::new("rail", WebviewUrl::App("index.html".into())), LogicalPosition::new(0.0, 0.0), LogicalSize::new(RAIL, 600.0))?;
-    window.add_child(WebviewBuilder::new("bar", WebviewUrl::App("bar.html".into())), LogicalPosition::new(RAIL, 0.0), LogicalSize::new(600.0, BAR))?;
+    for i in 0..accounts::MAX_PANES {
+        let bar = WebviewBuilder::new(format!("bar-{i}"), WebviewUrl::App("bar.html".into()))
+            .initialization_script(format!("window.__PANE = {i};"));
+        window.add_child(bar, LogicalPosition::new(-20000.0, 0.0), LogicalSize::new(600.0, BAR))?;
+    }
 
     let list = accounts::load(app);
-    let last = fs::read_to_string(data_dir(app).join("last-account")).ok();
-    let current = last.filter(|id| list.iter().any(|a| &a.id == id)).or_else(|| list.first().map(|a| a.id.clone()));
     for a in &list {
         if let Err(e) = accounts::open_view(app, a) {
             eprintln!("{e}");
         }
     }
     *s.overlay.lock().unwrap() = list.is_empty();
+    *s.avatars.lock().unwrap() = accounts::load_avatars(app, &list);
+    *s.panes.lock().unwrap() = accounts::load_panes(app);
     *s.accounts.lock().unwrap() = list;
-    *s.current.lock().unwrap() = current;
     s.focused.store(true, std::sync::atomic::Ordering::SeqCst);
     accounts::layout(app);
     refresh_menu(app);
@@ -181,6 +192,8 @@ pub fn run() {
             accounts::select,
             accounts::nav,
             accounts::overlay,
+            accounts::layout_mode,
+            accounts::focus_pane,
             accounts::add,
             accounts::update,
             accounts::remove,

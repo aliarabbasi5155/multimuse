@@ -19,8 +19,10 @@ sign-ins never mix, and the ones you are not looking at keep running and tell yo
 - **Separate and signed in.** Each account has its own cookies and storage. Sign in once; it stays signed in.
 - **Never miss a reply.** A notification and an unread badge (also on the Dock icon) when a Muse answers in an
   account you are not looking at. The preview text can be turned off.
-- **Faster sign-in.** Give an account its sign-in email or phone and MultiMuse types it into Muse's login page;
-  you only enter the code.
+- **Side by side.** Show one account, two side by side or stacked, three, or four in a grid
+  (`⌘⌥1`–`⌘⌥5`, or the layout button in the rail). Click a pane to make it the active one.
+- **Live faces.** Once an account is signed in, its rail icon is that Muse's own animated avatar, kept in sync.
+- **Calls work.** Muse's voice calls get the microphone (macOS asks once).
 - **Private.** No servers, no analytics, no accounts of ours. Your accounts talk only to Muse. Removing an account
   can also delete its sign-in from your computer.
 - **Light.** Built with [Tauri](https://tauri.app): it uses the system's web view, about 13 MB.
@@ -34,11 +36,12 @@ Download the latest build for your system from [Releases](../../releases).
 - **Windows 10/11** (needs the WebView2 runtime, already part of Windows 11).
 - **Linux** (AppImage or .deb; WebKitGTK 4.1).
 
-Mobile (Android, iOS) is not supported yet.
+- **Android 8 or later**: an early build (`mobile/android`), with the accounts in a bottom bar and two at once
+  stacked. iOS is not supported yet.
 
 ## Use
 
-1. Click **Add your first account**, give it a name, and optionally its sign-in email or phone.
+1. Click **Add your first account** and give it a name.
 2. Sign in to Muse in the page that opens. Repeat for each account.
 3. Right-click an account for Edit, Reload or Muse home; settings are behind the gear (`⌘,`).
 
@@ -46,6 +49,7 @@ Mobile (Android, iOS) is not supported yet.
 | --- | --- |
 | `⌘1` … `⌘9` | Show account 1 to 9 |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous account |
+| `⌘⌥1` … `⌘⌥5` | One / side by side / stacked / three / grid of four |
 | `⌘N` / `⌘E` | Add an account / edit the one on screen |
 | `⌘R`, `⌘[`, `⌘]`, `⌘⇧H` | Reload, back, forward, Muse home |
 
@@ -67,17 +71,19 @@ traffic is each account's own Muse page.
 npm install
 npx tauri dev                     # run from source (Vite on 127.0.0.1:8161)
 npx tauri build                   # installers for this system
+cd mobile/android && ./gradlew assembleDebug   # the Android app (Android Studio's JDK and SDK)
 ```
 
 - `src/` our pages: the account rail and full-window screens (`index.html`, `main.ts`) and the bar (`bar.ts`).
 - `src-tauri/src/` the app: window and menu (`lib.rs`), accounts and their web views (`accounts.rs`),
   settings, the control API (`control.rs`), and `bridge.js`, the small script that runs in each Muse page.
+- `mobile/android/` the Android app: native Kotlin, one WebView profile per account, the same bridge script.
 - Muse's pages can call exactly one app command (`report`); see `src-tauri/capabilities/`.
 - Pushing a tag `v*` builds macOS, Windows and Linux on GitHub Actions into a draft release.
 
 **Local control API** (off by default; Settings → Developers): `127.0.0.1:8162`, every request with
 `Authorization: Bearer <token>` from `control-token` in the app's data folder. `GET /state`,
-`POST /select/<id>`, `POST /home/<id>`, `POST /eval/<id>` (the body of an async function, run in that
+`POST /select/<id>`, `POST /home/<id>`, `POST /layout/<single|columns|rows|three|grid>`, `POST /eval/<id>` (the body of an async function, run in that
 account's page; its return value comes back as JSON). `scripts/mm` wraps it (`MM_FLAVOR=desktop`).
 
 **Known limits.** When the whole window is covered or minimised, the system pauses its web pages; replies that

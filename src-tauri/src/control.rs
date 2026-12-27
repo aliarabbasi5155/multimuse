@@ -9,7 +9,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
-use crate::accounts::{label, navigate, select_account, show_screen, snapshot, Shared};
+use crate::accounts::{label, navigate, select_account, set_layout, show_screen, snapshot, Shared};
 use crate::data_dir;
 
 pub fn token(app: &AppHandle) -> String {
@@ -84,11 +84,16 @@ pub fn start(app: AppHandle) {
                     show_screen(&app, name);
                     json!({ "ok": true })
                 }
+                ("POST", ["layout", mode]) => {
+                    set_layout(&app, mode);
+                    crate::refresh_menu(&app);
+                    json!({ "ok": true })
+                }
                 ("POST", ["home", id]) => {
                     navigate(&app, id, "home");
                     json!({ "ok": true })
                 }
-                _ => json!({ "error": "unknown route; use GET /state, POST /eval/<id>, /select/<id>, /home/<id>, /screen/<add|settings|edit:id>" }),
+                _ => json!({ "error": "unknown route; use GET /state, POST /eval/<id>, /select/<id>, /home/<id>, /layout/<single|columns|rows|three|grid>, /screen/<add|settings|edit:id>" }),
             };
             let header = tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap();
             let _ = req.respond(tiny_http::Response::from_string(out.to_string()).with_header(header));
