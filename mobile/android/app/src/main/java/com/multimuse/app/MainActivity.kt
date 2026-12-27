@@ -82,6 +82,8 @@ class MainActivity : Activity() {
     private val needsLogin = mutableMapOf<String, Boolean>()
     private var current: String? = null
     private var second: String? = null
+    /** Two at once: the pane you last touched (its bar gets the violet line; Back acts there). The order never changes. */
+    private var focus: String? = null
     private var stacked = false
     private var foreground = false
 
@@ -127,7 +129,7 @@ class MainActivity : Activity() {
     @Deprecated("Back goes back in the Muse page first")
     override fun onBackPressed() {
         if (popover != null) { closePopover(); return }
-        val v = current?.let { views[it] }
+        val v = (focus?.takeIf { stacked && it in visibleIds() } ?: current)?.let { views[it] }
         if (v != null && v.canGoBack()) v.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
@@ -248,7 +250,8 @@ class MainActivity : Activity() {
                 updateFaces(id)
             }
             "reply" -> onReply(id, o.optString("text"))
-            "focus" -> if (stacked && id != current && id == second) { second = current; current = id; render() }
+            // Touching a pane only moves the focus line there: swapping the panes mid-swipe moved the wrong one.
+            "focus" -> if (stacked && id != focus && id in visibleIds()) { focus = id; bars.forEach { b -> b.id?.let { b.line.setBackgroundColor(color(if (it == focus) ACCENT else LINE)) } } }
         }
     }
 
@@ -457,7 +460,7 @@ class MainActivity : Activity() {
         val shown = visibleIds().mapNotNull { id -> accounts.find { it.id == id } }
         bars.forEachIndexed { i, b ->
             val acc = shown.getOrNull(i)
-            if (acc == null) { b.view.visibility = View.GONE; b.id = null } else { b.bind(acc, stacked && acc.id == current); b.view.visibility = View.VISIBLE }
+            if (acc == null) { b.view.visibility = View.GONE; b.id = null } else { b.bind(acc, stacked && acc.id == (focus?.takeIf { it in visibleIds() } ?: current)); b.view.visibility = View.VISIBLE }
         }
         empty.visibility = if (accounts.isEmpty()) View.VISIBLE else View.GONE
         place(false)
@@ -604,7 +607,7 @@ class MainActivity : Activity() {
         val i = accounts.indexOf(a)
         showPopover(anchor, true) { list ->
             menuRow(list, "Muse home") { views[id]?.loadUrl("https://muse.ai/") }
-            if (accounts.size > 1) menuRow(list, if (stacked) "Show only ${a.name}" else "Show two at once") { current = id; toggleStacked() }
+            if (accounts.size > 1) menuRow(list, if (stacked) "Show only ${a.name}" else "Show two at once") { focus = id; if (!stacked) current = id; toggleStacked() }
             menuLine(list)
             menuRow(list, "Rename") { addDialog(a) }
             menuRow(list, "Change colour") { a.color = palette[(palette.indexOf(a.color) + 1).mod(palette.size)]; save(); render(); bars.forEach { it.bindFace(true) } }
@@ -632,7 +635,9 @@ class MainActivity : Activity() {
 
     private fun toggleStacked() {
         if (accounts.size < 2) return
+        if (stacked) focus?.takeIf { it in visibleIds() }?.let { current = it } // one account: the one you were using
         stacked = !stacked
+        focus = current
         if (stacked && (second == null || second == current || accounts.none { it.id == second })) second = accounts.firstOrNull { it.id != current }?.id
         clearVisible()
         save()
