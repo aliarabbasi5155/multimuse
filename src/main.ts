@@ -340,8 +340,11 @@ function wireScreen() {
   root.querySelector("#test-notification")?.addEventListener("click", async () => {
     const out = root.querySelector("#test-result")!;
     try {
-      await invoke("test_notification");
-      out.textContent = "Sent. It should appear in a second or two.";
+      const when = await invoke<string>("test_notification");
+      out.textContent =
+        when === "later"
+          ? "Now click another app (for example Finder): the test notification shows the moment MultiMuse isn't in front. That's when macOS shows MultiMuse's notifications."
+          : "Sent. It should appear in a second or two.";
     } catch (err) {
       out.textContent = `It could not be sent: ${err}`;
     }

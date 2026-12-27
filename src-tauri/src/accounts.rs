@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Mutex};
 use tauri::webview::{NewWindowResponse, WebviewBuilder};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::{data_dir, main_window, settings, BAR, HOME, RAIL, SHELL};
 
@@ -29,6 +28,9 @@ pub struct Account {
     pub color: String,
     /// The browsing profile's id (a UUID): the account's sign-in lives there.
     pub profile: String,
+    /// Fields of other versions, kept as they are.
+    #[serde(flatten, default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub extra: serde_json::Map<String, Value>,
 }
 
 /// Which accounts are on screen and how.
@@ -614,7 +616,7 @@ fn on_reply(app: &AppHandle, id: &str, text: &str) {
         } else {
             "New reply".to_string()
         };
-        let _ = app.notification().builder().title(account_name(app, id)).body(body).show();
+        let _ = crate::notify::show(app, Some(id), &account_name(app, id), &body);
     }
 }
 
@@ -638,7 +640,7 @@ fn check_compat(app: &AppHandle, id: &str, status: &Value) {
     } else {
         format!("Muse changed its site: MultiMuse can't tell whether {name} is signed in. An update of MultiMuse fixes this.")
     };
-    let _ = app.notification().builder().title("MultiMuse needs an update").body(body).show();
+    let _ = crate::notify::show(app, Some(id), "MultiMuse needs an update", &body);
 }
 
 /// A new frame of the account's own avatar: shown live in the rail and the bars; the first one of each run is
@@ -707,14 +709,35 @@ pub async fn resize_panes(app: AppHandle, axis: String, sizes: Vec<f64>, done: b
     resize(&app, &axis, sizes, done);
 }
 
+/// A test notification. Where macOS shows notifications only while MultiMuse is not in front, it comes after a few
+/// seconds (switch to another app meanwhile) and the answer says so ("later").
 #[tauri::command]
-pub async fn test_notification(app: AppHandle) -> Result<(), String> {
-    app.notification()
-        .builder()
-        .title("MultiMuse")
-        .body("Notifications work. You get one like this when a Muse replies in an account you aren't looking at.")
-        .show()
-        .map_err(|e| e.to_string())
+pub async fn test_notification(app: AppHandle) -> Result<String, String> {
+    if crate::notify::legacy() {
+        // macOS shows these only while MultiMuse is not the app in front: send it the moment you switch away.
+        // The button was just clicked, so the window is in use (its focus event may not have come yet).
+        app.state::<Shared>().focused.store(true, Ordering::SeqCst);
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            let s = app2.state::<Shared>();
+            for _ in 0..240 {
+                if !s.focused.load(Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                    let _ = crate::notify::show(&app2, None, "MultiMuse", "Notifications work. You get one like this when a Muse replies in an account you aren't looking at.");
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+        });
+        return Ok("later".into());
+    }
+    crate::notify::show(
+        &app,
+        None,
+        "MultiMuse",
+        "Notifications work. You get one like this when a Muse replies in an account you aren't looking at.",
+    )
+    .map(|_| "now".into())
 }
 
 fn new_id(list: &[Account], name: &str) -> String {
@@ -737,7 +760,7 @@ pub async fn add(app: AppHandle, name: String, color: String) -> Result<String, 
     }
     let s = app.state::<Shared>();
     let id = new_id(&s.accounts.lock().unwrap(), &name);
-    let account = Account { id: id.clone(), name, color, profile: uuid::Uuid::new_v4().to_string() };
+    let account = Account { id: id.clone(), name, color, profile: uuid::Uuid::new_v4().to_string(), extra: Default::default() };
     open_view(&app, &account)?;
     {
         let mut list = s.accounts.lock().unwrap();
@@ -927,7 +950,7 @@ mod tests {
     #[test]
     fn old_layouts_and_too_few_accounts_are_fixed() {
         let accounts: Vec<Account> = (0..3)
-            .map(|i| Account { id: format!("a{i}"), name: format!("A{i}"), color: String::new(), profile: String::new() })
+            .map(|i| Account { id: format!("a{i}"), name: format!("A{i}"), color: String::new(), profile: String::new(), extra: Default::default() })
             .collect();
         let mut p = Panes { mode: "three".into(), ids: vec!["a0".into(), "a1".into(), "a2".into()], ..Default::default() };
         fix_panes(&mut p, &accounts);
