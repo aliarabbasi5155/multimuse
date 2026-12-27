@@ -2,6 +2,7 @@
 
 ## 0.2.0 (unreleased)
 
+- New icon on every platform: stacked glass windows with a blue wave (source: `design/icon.svg`).
 - Layouts: one account, side by side, or a grid, with as many accounts on screen as you like; drag the dividers
   to resize the panes (double-click: equal sizes); ⌘-click an account to show it beside the others; ⌘⌥1–3.
 - Each signed-in account's icon is its Muse's live, animated avatar.

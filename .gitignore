@@ -10,3 +10,4 @@ mobile/android/app/build/
 mobile/android/.idea/
 *.apk
 AGENTS.local.md
+__pycache__/

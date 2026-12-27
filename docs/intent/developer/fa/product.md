@@ -1,8 +1,8 @@
 ---
 source: ../product.md
-source-hash: 962a768a80fd
+source-hash: d70f5b74f86d
 translated-with: deepseek:deepseek-chat
-translated: 2026-12-27
+translated: 2026-12-28
 ---
 
 > ترجمه‌ی ماشینی، برای خواندن راحت‌تر. مرجع، نسخه‌ی انگلیسی است: [product.md](../product.md)
@@ -23,6 +23,7 @@ MultiMuse چندین اکانت Muse (AI agent متای، https://muse.ai) را 
 - **PRD-2 · لایسنس MIT.** چرا: رایج‌ترین لایسنس permissive برای appهایی مثل این. — `ai:claude-code/opus-5.5` 2026-12-27 · Default
 - **PRD-3 · مستقل است و همین را می‌گوید؛ هیچ personal data در repo نیست.** اکانت‌ها، sign-inها و اسم‌ها فقط در data folderهای app می‌مانند. — `user:ali` 2026-12-27
 - **PRD-4 · اسم باید نشان دهد که app درباره Muse است: MuseDeck.** "MultiMuse" را appهای دیگری گرفته‌اند (یک creator app در iOS و Android، multimuse.com؛ یک سایت roleplay، multimuse.app)؛ هیچ appی به اسم MuseDeck وجود ندارد، فقط چند سایت کوچک این کلمه را استفاده می‌کنند. logo هم باید ارتباط با Muse را واضح نشان دهد، بدون استفاده از mark خود Meta. — `user:ali` 2026-12-27
+- **PRD-7 · لوگو: پنجره‌های شیشه‌ای روی‌هم با یک موج آبی** (از draftهای علی؛ منبع `design/icon.svg`). چرا: پنجره‌ها یعنی «چند حساب هم‌زمان»، موج یادآور Muse است؛ زیگزاگ خود Meta و کاراکتر خزدارش کنار گذاشته می‌شوند (app storeها قبولشان نمی‌کنند، Meta هم می‌تواند اعتراض کند). — `approved:ali` 2026-12-28 (علی انتخاب از بین draftهایش را به AI سپرد)
 - **PRD-5 · پلتفرم‌ها: macOS، Windows، Linux، Android؛ بعدی iOS.** — `user:ali` 2026-12-27
 - **PRD-6 · وب‌سایت از GitHub Pages زیر اکانت maintainer شروع می‌شود، با یک email معمولی؛ domain فقط وقتی لازم شد.** — `approved:ali` 2026-12-27
 
@@ -45,6 +46,7 @@ bdefc5a8c6
 6550f54518
 43aaebd8e6
 fc5062fdd2
+c4a2568b7b
 f646ed99fe
 1c9f5a3c53
 49f7c7700a

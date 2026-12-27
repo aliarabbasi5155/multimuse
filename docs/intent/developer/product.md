@@ -1,6 +1,6 @@
 ---
 covers: []
-verified: 2026-12-27
+verified: 2026-12-28
 code-hash: e3b0c44298fc
 ---
 # Product
@@ -23,6 +23,7 @@ not affiliated with Meta. Stage: v0.2, not published yet; the repo is private un
 - **PRD-2 · Licence MIT.** Why: the most common permissive licence for apps like this. — `ai:claude-code/opus-5.5` 2026-12-27 · Default
 - **PRD-3 · Independent and says so; no personal data in the repo.** Accounts, sign-ins and names live only in the app's data folders. — `user:ali` 2026-12-27
 - **PRD-4 · The name must show that the app is about Muse: MuseDeck.** "MultiMuse" is taken by other apps (a creator app on iOS and Android, multimuse.com; a roleplay site, multimuse.app); no app is called MuseDeck, a few small sites use the word. The logo must also make the link to Muse clear, without Meta's own mark. — `user:ali` 2026-12-27
+- **PRD-7 · The logo: stacked glass windows with a blue wave** (from Ali's drafts; source `design/icon.svg`). Why: windows say "many accounts at once", the wave recalls Muse; Meta's own zigzag and its furry character stay out (app stores refuse them, Meta could object). — `approved:ali` 2026-12-28 (Ali left the pick among his drafts to the AI)
 - **PRD-5 · Platforms: macOS, Windows, Linux, Android; iOS next.** — `user:ali` 2026-12-27
 - **PRD-6 · The website starts on GitHub Pages under the maintainer's account, with an ordinary email; a domain only when needed.** — `approved:ali` 2026-12-27
 
