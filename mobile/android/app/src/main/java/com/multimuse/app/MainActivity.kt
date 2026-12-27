@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         load()
         buildUi()
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            AlertDialog.Builder(this).setTitle("Update Android System WebView")
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Update Android System WebView")
                 .setMessage("MultiMuse needs a recent Android System WebView to keep accounts apart. Update it in the Play Store, then open MultiMuse again.")
                 .setPositiveButton("OK", null).show()
         }
@@ -418,7 +418,7 @@ class MainActivity : Activity() {
     private fun addDialog(edit: Account? = null) {
         val input = EditText(this).apply { hint = "Work, Personal, Research…"; setText(edit?.name ?: ""); setSingleLine() }
         val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
-        AlertDialog.Builder(this).setTitle(if (edit == null) "Add a Muse account" else "Rename account").setView(box)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(if (edit == null) "Add a Muse account" else "Rename account").setView(box)
             .setPositiveButton(if (edit == null) "Add" else "Save") { _, _ ->
                 val name = input.text.toString().trim().ifEmpty { return@setPositiveButton }
                 if (edit != null) { edit.name = name } else {
@@ -433,12 +433,12 @@ class MainActivity : Activity() {
 
     private fun accountMenu(a: Account, index: Int) {
         val colors = palette
-        AlertDialog.Builder(this).setTitle(a.name).setItems(arrayOf("Rename", "Change colour", "Reload", "Remove")) { _, which ->
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(a.name).setItems(arrayOf("Rename", "Change colour", "Reload", "Remove")) { _, which ->
             when (which) {
                 0 -> addDialog(a)
                 1 -> { a.color = colors[(colors.indexOf(a.color) + 1).mod(colors.size)]; save(); render() }
                 2 -> views[a.id]?.reload()
-                3 -> AlertDialog.Builder(this).setTitle("Remove ${a.name}?")
+                3 -> AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Remove ${a.name}?")
                     .setMessage("Its sign-in and data are deleted from this phone.")
                     .setPositiveButton("Remove") { _, _ -> remove(a) }.setNegativeButton("Cancel", null).show()
             }
