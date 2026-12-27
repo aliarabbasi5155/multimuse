@@ -62,6 +62,13 @@
   // stops the page's timers, and then there is nothing to see anyway.
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 80;
+  /** True when the picture is (nearly) black: a video's first frames can be. */
+  function dark(ctx) {
+    const d = ctx.getImageData(0, 0, 80, 80).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 64) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n++; }
+    return sum / n < 18;
+  }
   let lastFrame = "";
   function avatarFrame() {
     if (!signedIn) return; // the sign-in page has a video of the Muse character too
@@ -73,6 +80,7 @@
     const ctx = canvas.getContext("2d");
     try {
       ctx.drawImage(el, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 80, 80);
+      if (dark(ctx)) return;
       const img = canvas.toDataURL("image/jpeg", 0.8);
       if (img !== lastFrame) { lastFrame = img; send("avatar", { img }); }
     } catch (e) { /* a picture from another site cannot be copied */ }

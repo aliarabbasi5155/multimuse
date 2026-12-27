@@ -43,6 +43,13 @@
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 80;
+  /** True when the picture is (nearly) black. */
+  function dark(ctx) {
+    const d = ctx.getImageData(0, 0, 80, 80).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 64) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n++; }
+    return sum / n < 18;
+  }
   let lastFrame = "";
   function avatarFrame() {
     if (!signedIn) return; // the sign-in page has a video of the Muse character too
@@ -52,11 +59,28 @@
     if (!w || !h) return;
     const side = Math.min(w, h);
     try {
-      canvas.getContext("2d").drawImage(el, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 80, 80);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(el, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 80, 80);
+      if (dark(ctx)) return; // a video's first frames can be black
       const img = canvas.toDataURL("image/jpeg", 0.8);
       if (img !== lastFrame) { lastFrame = img; post({ kind: "avatar", img }); }
+      got = true;
     } catch (e) {}
   }
+  // On the phone the face is a still picture: taken once a good frame is there, then refreshed once a minute
+  // (a live copy of every account's video cost too much battery and made the app heavy).
+  let got = false;
+  setInterval(() => { if (!got) avatarFrame(); }, 1000);
+  setInterval(avatarFrame, 60000);
+
+  // Muse's looping avatar video keeps playing in accounts that aren't on screen: pause it there.
+  document.addEventListener("visibilitychange", () => {
+    document.querySelectorAll("video").forEach((v) => {
+      if (v.srcObject) return; // a call's video, never touched
+      if (document.hidden) { if (!v.paused) { v.dataset.mmPaused = "1"; v.pause(); } }
+      else if (v.dataset.mmPaused) { delete v.dataset.mmPaused; v.play().catch(() => {}); }
+    });
+  });
 
   const seen = new Set();
   const pending = new Map();
@@ -83,6 +107,5 @@
   }
 
   addEventListener("pointerdown", () => post({ kind: "focus" }), true);
-  setInterval(avatarFrame, 200);
   setInterval(() => { status(); scanReplies(); }, 1500);
 })();

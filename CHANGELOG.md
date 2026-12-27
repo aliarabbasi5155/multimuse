@@ -7,7 +7,11 @@
 - Each signed-in account's icon is its Muse's live, animated avatar.
 - Voice calls: the app now asks macOS for the microphone (calls failed silently before).
 - Accounts need only a name; the sign-in email field is gone.
-- First Android build (`mobile/android`).
+- First Android build (`mobile/android`). Android 0.2.2: each pane has a bar at the top like the desktop's: tap the
+  account's name to switch accounts or add one (long-press one for rename, colour, remove), the split button shows
+  two at once (the panes glide into place), back, forward, reload and a ⋯ menu with soft-opening cards; account
+  pictures are still images refreshed once a minute and Muse's avatar video pauses in accounts not on screen, so
+  the app is lighter; the initial letter fits its circle and long names are cut with "…".
 - New look (designed in Google Stitch): account rail, full-window screens, and a quiet bar on each pane
   (back / forward, reload, and a ⋯ menu with Muse home and the pane's actions).
 - Welcome screen; add, edit, reorder (drag) and remove accounts; removing can also delete the account's sign-in.
