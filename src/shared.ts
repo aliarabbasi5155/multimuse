@@ -1,8 +1,9 @@
-// What both of our pages share: the app's state, colours and icons.
+// The app's state, colours and icons, for our page (the shell).
 import { invoke } from "@tauri-apps/api/core";
 
 export type Account = { id: string; name: string; color: string };
-export type Status = { url?: string; title?: string; needsLogin?: boolean };
+/** What an account's Muse page reports. `back` / `forward` are missing when the page cannot tell. */
+export type Status = { url?: string; title?: string; needsLogin?: boolean; back?: boolean; forward?: boolean };
 export type Settings = {
   notifications: boolean;
   notification_preview: boolean;
@@ -10,10 +11,22 @@ export type Settings = {
   control_port: number;
 };
 export type Panes = { mode: string; ids: string[]; focus: number };
+export type Rect = { x: number; y: number; w: number; h: number };
+/** Where the panes, their bars and the dividers are, in the window's points (from the app). */
+export type Geometry = {
+  area: Rect;
+  gap: number;
+  bar: number;
+  cols: number[];
+  rows: number[];
+  panes: (Rect & { id: string })[];
+  dividers: (Rect & { axis: "cols" | "rows"; index: number })[];
+};
 export type State = {
   accounts: Account[];
   current: string | null;
   panes: Panes;
+  geometry: Geometry;
   avatars: Record<string, string>;
   layouts: { id: string; name: string }[];
   status: Record<string, Status>;
@@ -34,22 +47,25 @@ export const colorOf = (a: Account, i: number) => a.color || PALETTE[i % PALETTE
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const svg = (body: string) =>
-  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const svg = (body: string, width = 1.8) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
 export const ICONS = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   gear: svg(
     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   ),
-  back: svg('<path d="M19 12H5M12 19l-7-7 7-7"/>'),
-  forward: svg('<path d="M5 12h14M12 5l7 7-7 7"/>'),
-  reload: svg('<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>'),
+  back: svg('<path d="m14.5 6-6 6 6 6"/>', 2),
+  forward: svg('<path d="m9.5 6 6 6-6 6"/>', 2),
+  reload: svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9"/><path d="M19.5 4.5V9H15"/>', 2),
+  more: svg('<circle cx="5.5" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor"/>', 1.4),
+  single: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>'),
+  columns: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12 4.5v15"/>'),
+  grid: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M12 4.5v15M3.5 12h17"/>'),
   home: svg('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'),
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   bell: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
   lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-  layout: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'),
   layers: svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>'),
 };
 

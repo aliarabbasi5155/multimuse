@@ -19,8 +19,8 @@ sign-ins never mix, and the ones you are not looking at keep running and tell yo
 - **Separate and signed in.** Each account has its own cookies and storage. Sign in once; it stays signed in.
 - **Never miss a reply.** A notification and an unread badge (also on the Dock icon) when a Muse answers in an
   account you are not looking at. The preview text can be turned off.
-- **Side by side.** Show one account, two side by side or stacked, three, or four in a grid
-  (`⌘⌥1`–`⌘⌥5`, or the layout button in the rail). Click a pane to make it the active one.
+- **Side by side.** Show one account, any number side by side, or a grid (`⌘⌥1`–`⌘⌥3`, or the layout
+  button in the rail). Drag the dividers to resize the panes; `⌘`-click an account to add it to the screen.
 - **Live faces.** Once an account is signed in, its rail icon is that Muse's own animated avatar, kept in sync.
 - **Calls work.** Muse's voice calls get the microphone (macOS asks once).
 - **Private.** No servers, no analytics, no accounts of ours. Your accounts talk only to Muse. Removing an account
@@ -49,7 +49,7 @@ Download the latest build for your system from [Releases](../../releases).
 | --- | --- |
 | `⌘1` … `⌘9` | Show account 1 to 9 |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous account |
-| `⌘⌥1` … `⌘⌥5` | One / side by side / stacked / three / grid of four |
+| `⌘⌥1` … `⌘⌥3` | One account / side by side / grid |
 | `⌘N` / `⌘E` | Add an account / edit the one on screen |
 | `⌘R`, `⌘[`, `⌘]`, `⌘⇧H` | Reload, back, forward, Muse home |
 
@@ -74,7 +74,8 @@ npx tauri build                   # installers for this system
 cd mobile/android && ./gradlew assembleDebug   # the Android app (Android Studio's JDK and SDK)
 ```
 
-- `src/` our pages: the account rail and full-window screens (`index.html`, `main.ts`) and the bar (`bar.ts`).
+- `src/` our page, the shell (`index.html`, `main.ts`): it lies under the Muse pages and draws the account rail,
+  the bar above each pane, the dividers and the full-window screens.
 - `src-tauri/src/` the app: window and menu (`lib.rs`), accounts and their web views (`accounts.rs`),
   settings, the control API (`control.rs`), and `bridge.js`, the small script that runs in each Muse page.
 - `mobile/android/` the Android app: native Kotlin, one WebView profile per account, the same bridge script.
@@ -83,7 +84,7 @@ cd mobile/android && ./gradlew assembleDebug   # the Android app (Android Studio
 
 **Local control API** (off by default; Settings → Developers): `127.0.0.1:8162`, every request with
 `Authorization: Bearer <token>` from `control-token` in the app's data folder. `GET /state`,
-`POST /select/<id>`, `POST /home/<id>`, `POST /layout/<single|columns|rows|three|grid>`, `POST /eval/<id>` (the body of an async function, run in that
+`POST /select/<id>`, `POST /home/<id>`, `POST /layout/<single|columns|grid>`, `POST /eval/<id>` (the body of an async function, run in that
 account's page; its return value comes back as JSON). `scripts/mm` wraps it (`MM_FLAVOR=desktop`).
 
 **Known limits.** When the whole window is covered or minimised, the system pauses its web pages; replies that

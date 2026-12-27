@@ -3,7 +3,7 @@ fn main() {
     // Muse's pages only `report` and keep the rest for our own sidebar.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
-            "state", "select", "nav", "overlay", "layout_mode", "focus_pane", "add", "update", "remove", "reorder", "save_settings", "open_link",
+            "state", "select", "nav", "overlay", "layout_mode", "pane", "resize_panes", "test_notification", "add", "update", "remove", "reorder", "save_settings", "open_link",
             "report",
         ]),
     ))

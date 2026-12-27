@@ -1,7 +1,7 @@
 //! MultiMuse: several Muse accounts in one window. Each account is Muse's web app (https://muse.ai) in its own
 //! web view and browsing profile, so every account stays signed in on its own and keeps running in the background.
-//! Our own pages: the account rail on the left (also the full-window screens: welcome, add, edit, settings)
-//! and the bar above the account on screen.
+//! Our own page (the shell) fills the window under the accounts' pages: the account rail on the left, the bar
+//! above each pane, the dividers between panes, and the full-window screens (welcome, add, edit, settings).
 
 mod accounts;
 mod control;
@@ -19,6 +19,8 @@ use accounts::Shared;
 pub const RAIL: f64 = 76.0;
 pub const BAR: f64 = 44.0;
 pub const HOME: &str = "https://muse.ai/";
+/// The label of our own page's web view.
+pub const SHELL: &str = "shell";
 
 pub fn data_dir(app: &AppHandle) -> PathBuf {
     let dir = app.path().app_config_dir().expect("no config folder");
@@ -127,12 +129,9 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     let window = builder.build()?;
-    window.add_child(WebviewBuilder::new("rail", WebviewUrl::App("index.html".into())), LogicalPosition::new(0.0, 0.0), LogicalSize::new(RAIL, 600.0))?;
-    for i in 0..accounts::MAX_PANES {
-        let bar = WebviewBuilder::new(format!("bar-{i}"), WebviewUrl::App("bar.html".into()))
-            .initialization_script(format!("window.__PANE = {i};"));
-        window.add_child(bar, LogicalPosition::new(-20000.0, 0.0), LogicalSize::new(600.0, BAR))?;
-    }
+    // Added first, so the accounts' pages lie on top of it.
+    let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
+    window.add_child(WebviewBuilder::new(SHELL, WebviewUrl::App("index.html".into())), LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height))?;
 
     let list = accounts::load(app);
     for a in &list {
@@ -193,7 +192,9 @@ pub fn run() {
             accounts::nav,
             accounts::overlay,
             accounts::layout_mode,
-            accounts::focus_pane,
+            accounts::pane,
+            accounts::resize_panes,
+            accounts::test_notification,
             accounts::add,
             accounts::update,
             accounts::remove,

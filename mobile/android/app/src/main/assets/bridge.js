@@ -8,16 +8,17 @@
   let last = "";
   let signedIn = false;
   function status() {
-    const text = document.body ? document.body.innerText.slice(0, 4000) : "";
-    const s = { kind: "status", needsLogin: /Log in or create an account/i.test(text) };
-    // Signed in = the chat's message box is there (the sign-in page has none).
-    signedIn = !s.needsLogin && !!document.querySelector('textarea, [contenteditable="true"]');
+    // Signed in = the chat's message box is there. Only without one is the page's text read (that is slow on a
+    // long chat): the sign-in page says "Log in or create an account".
+    signedIn = !!document.querySelector('textarea, [contenteditable="true"]');
+    const text = signedIn || !document.body ? "" : document.body.innerText.slice(0, 4000);
+    const s = { kind: "status", needsLogin: !signedIn && /Log in or create an account/i.test(text) };
     const key = JSON.stringify(s);
     if (key !== last) { last = key; post(s); }
   }
 
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 96;
+  canvas.width = canvas.height = 80;
   let lastFrame = "";
   function avatarFrame() {
     if (!signedIn) return; // the sign-in page has a video of the Muse character too
@@ -27,7 +28,7 @@
     if (!w || !h) return;
     const side = Math.min(w, h);
     try {
-      canvas.getContext("2d").drawImage(el, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 96, 96);
+      canvas.getContext("2d").drawImage(el, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 80, 80);
       const img = canvas.toDataURL("image/jpeg", 0.8);
       if (img !== lastFrame) { lastFrame = img; post({ kind: "avatar", img }); }
     } catch (e) {}

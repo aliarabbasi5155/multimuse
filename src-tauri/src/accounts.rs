@@ -1,5 +1,5 @@
-//! The accounts: their list, their web views, the panes (one account, side by side, stacked, three, grid),
-//! unread replies, live avatars and the commands of our own pages.
+//! The accounts: their list, their web views, the panes (one account, side by side, or a grid, with
+//! dividers you can drag), unread replies, live avatars and the commands of our own pages.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -11,16 +11,15 @@ use tauri::webview::{NewWindowResponse, WebviewBuilder};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 use tauri_plugin_notification::NotificationExt;
 
-use crate::{data_dir, main_window, settings, BAR, HOME, RAIL};
+use crate::{data_dir, main_window, settings, BAR, HOME, RAIL, SHELL};
 
 const BRIDGE: &str = include_str!("bridge.js");
 /// Muse's site expects a full browser; a bare WebKit view lacks the Safari part of the user agent.
 #[cfg(target_os = "macos")]
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
-/// The most panes on screen at once (the grid).
-pub const MAX_PANES: usize = 4;
-pub const LAYOUTS: [(&str, &str); 5] =
-    [("single", "One account"), ("columns", "Side by side"), ("rows", "Stacked"), ("three", "Three columns"), ("grid", "Grid of four")];
+pub const LAYOUTS: [(&str, &str); 3] = [("single", "One account"), ("columns", "Side by side"), ("grid", "Grid")];
+/// The space between panes: the divider you drag to resize them.
+const GAP: f64 = 6.0;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Account {
@@ -32,24 +31,71 @@ pub struct Account {
     pub profile: String,
 }
 
-/// Which accounts are on screen and how: the layout, the account in each pane, the pane with focus.
+/// Which accounts are on screen and how.
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Panes {
+    /// "single", "columns" or "grid".
     pub mode: String,
+    /// The accounts on screen, in order: one in "single", two or more otherwise.
     pub ids: Vec<String>,
+    /// The pane with focus (an index into `ids`).
     pub focus: usize,
+    /// The accounts of the last split view, brought back when you leave "single" again.
+    pub split: Vec<String>,
+    /// Column widths and grid row heights, as shares of the space (reset when their number changes).
+    pub cols: Vec<f64>,
+    pub rows: Vec<f64>,
 }
 
 impl Default for Panes {
     fn default() -> Self {
-        Panes { mode: "single".into(), ids: vec![], focus: 0 }
+        Panes { mode: "single".into(), ids: vec![], focus: 0, split: vec![], cols: vec![], rows: vec![] }
     }
+}
+
+/// Where our page draws a pane's bar (its top `bar` points) and the divider handles; the account's own page
+/// fills the rest of its pane.
+#[derive(Clone, Default, Serialize)]
+pub struct Geometry {
+    pub area: Rect,
+    pub gap: f64,
+    pub bar: f64,
+    pub cols: Vec<f64>,
+    pub rows: Vec<f64>,
+    pub panes: Vec<PaneRect>,
+    pub dividers: Vec<Divider>,
+}
+
+#[derive(Clone, Copy, Default, Serialize)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[derive(Clone, Serialize)]
+pub struct PaneRect {
+    pub id: String,
+    #[serde(flatten)]
+    pub rect: Rect,
+}
+
+/// A divider between column `index` and the next ("cols"), or between row `index` and the next ("rows").
+#[derive(Clone, Serialize)]
+pub struct Divider {
+    pub axis: &'static str,
+    pub index: usize,
+    #[serde(flatten)]
+    pub rect: Rect,
 }
 
 #[derive(Default)]
 pub struct Shared {
     pub accounts: Mutex<Vec<Account>>,
     pub panes: Mutex<Panes>,
+    pub geometry: Mutex<Geometry>,
     /// Our own page covers the whole window (welcome, add, edit, settings).
     pub overlay: Mutex<bool>,
     pub status: Mutex<HashMap<String, Value>>,
@@ -82,8 +128,9 @@ pub fn load_panes(app: &AppHandle) -> Panes {
     fs::read_to_string(data_dir(app).join("layout.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
-fn save_panes(app: &AppHandle, p: &Panes) {
-    let _ = fs::write(data_dir(app).join("layout.json"), serde_json::to_string_pretty(p).unwrap_or_default());
+fn save_panes(app: &AppHandle) {
+    let p = app.state::<Shared>().panes.lock().unwrap().clone();
+    let _ = fs::write(data_dir(app).join("layout.json"), serde_json::to_string_pretty(&p).unwrap_or_default());
 }
 
 /// Saved avatars (one still frame each) so the rail shows them right away at the next start.
@@ -136,32 +183,112 @@ pub fn open_view(app: &AppHandle, a: &Account) -> Result<(), String> {
     Ok(())
 }
 
-fn pane_count(mode: &str) -> usize {
-    match mode {
-        "columns" | "rows" => 2,
-        "three" => 3,
-        "grid" => 4,
-        _ => 1,
-    }
+fn split(mode: &str) -> bool {
+    mode != "single"
 }
 
-/// Keeps the panes valid: as many as the layout has (at most one per account), each a different account.
+/// Keeps the panes valid: known accounts, each once; one pane in "single", at least two otherwise
+/// (with fewer than two accounts there is only "single").
 fn fix_panes(p: &mut Panes, accounts: &[Account]) {
-    let n = pane_count(&p.mode).min(accounts.len().max(1));
-    let mut seen = HashSet::new();
-    p.ids.retain(|id| accounts.iter().any(|a| &a.id == id) && seen.insert(id.clone()));
-    for a in accounts {
-        if p.ids.len() >= n {
-            break;
-        }
-        if !p.ids.contains(&a.id) {
-            p.ids.push(a.id.clone());
-        }
+    let known = |v: &mut Vec<String>| {
+        let mut seen = HashSet::new();
+        v.retain(|id| accounts.iter().any(|a| &a.id == id) && seen.insert(id.clone()));
+    };
+    known(&mut p.ids);
+    known(&mut p.split);
+    if !LAYOUTS.iter().any(|(m, _)| *m == p.mode) {
+        // Layouts of older versions: stacked and three columns are now "side by side".
+        p.mode = if p.ids.len() > 1 { "columns" } else { "single" }.into();
     }
-    p.ids.truncate(n);
+    if accounts.len() < 2 {
+        p.mode = "single".into();
+    }
     if p.focus >= p.ids.len() {
         p.focus = 0;
     }
+    if split(&p.mode) {
+        for a in accounts {
+            if p.ids.len() >= 2 {
+                break;
+            }
+            if !p.ids.contains(&a.id) {
+                p.ids.push(a.id.clone());
+            }
+        }
+        p.split = p.ids.clone();
+    } else {
+        let keep = p.ids.get(p.focus).or(accounts.first().map(|a| &a.id)).cloned();
+        p.ids = keep.into_iter().collect();
+        p.focus = 0;
+    }
+}
+
+/// Columns and rows of a layout with `n` panes: a grid as square as it can be, wider than tall.
+fn shape(mode: &str, n: usize) -> (usize, usize) {
+    match (mode, n) {
+        (_, 0 | 1) => (1, 1),
+        ("grid", _) => {
+            let c = (n as f64).sqrt().ceil() as usize;
+            (c, n.div_ceil(c))
+        }
+        _ => (n, 1),
+    }
+}
+
+/// `n` shares that add up to 1: the saved ones when there are `n` of them, else equal shares.
+fn shares(saved: &[f64], n: usize) -> Vec<f64> {
+    let sum: f64 = saved.iter().sum();
+    if saved.len() == n && saved.iter().all(|x| x.is_finite() && *x > 0.0) && sum > 0.0 {
+        saved.iter().map(|x| x / sum).collect()
+    } else {
+        vec![1.0 / n as f64; n]
+    }
+}
+
+/// The start and length of each track (column or row) along `len`, with a gap between them.
+fn tracks(start: f64, len: f64, shares: &[f64]) -> Vec<(f64, f64)> {
+    let room = (len - GAP * (shares.len() as f64 - 1.0)).max(0.0);
+    let mut at = start;
+    shares
+        .iter()
+        .map(|s| {
+            let t = (at, room * s);
+            at += room * s + GAP;
+            t
+        })
+        .collect()
+}
+
+/// Lays out `ids` in `area`. In a grid the last pane of a short last row stretches to the right edge.
+pub fn geometry(p: &Panes, ids: &[String], area: Rect) -> Geometry {
+    let n = ids.len();
+    let mut g = Geometry { area, gap: GAP, bar: BAR, ..Default::default() };
+    if n == 0 {
+        return g;
+    }
+    let (c, r) = shape(&p.mode, n);
+    g.cols = shares(&p.cols, c);
+    g.rows = shares(&p.rows, r);
+    let xs = tracks(area.x, area.w, &g.cols);
+    let ys = tracks(area.y, area.h, &g.rows);
+    for (k, id) in ids.iter().enumerate() {
+        let (row, col) = (k / c, k % c);
+        let last_col = if k == n - 1 { c - 1 } else { col };
+        let (x, _) = xs[col];
+        let (ex, ew) = xs[last_col];
+        let (y, h) = ys[row];
+        g.panes.push(PaneRect { id: id.clone(), rect: Rect { x, y, w: ex + ew - x, h } });
+    }
+    for (row, (y, h)) in ys.iter().enumerate() {
+        let in_row = c.min(n - row * c);
+        for i in 0..in_row.saturating_sub(1) {
+            g.dividers.push(Divider { axis: "cols", index: i, rect: Rect { x: xs[i + 1].0 - GAP, y: *y, w: GAP, h: *h } });
+        }
+    }
+    for j in 0..r - 1 {
+        g.dividers.push(Divider { axis: "rows", index: j, rect: Rect { x: area.x, y: ys[j + 1].0 - GAP, w: area.w, h: GAP } });
+    }
+    g
 }
 
 pub fn current(app: &AppHandle) -> Option<String> {
@@ -173,8 +300,9 @@ fn visible(app: &AppHandle, id: &str) -> bool {
     app.state::<Shared>().panes.lock().unwrap().ids.iter().any(|x| x == id)
 }
 
-/// The rail on the left; the panes share the rest, each with its own bar on top. Accounts not on screen are
-/// parked outside the window instead of hidden: WebKit stops drawing hidden pages, parked ones keep running.
+/// Our page (the rail, the bars, the dividers and the full-window screens) fills the window, under the accounts'
+/// pages. Each account on screen gets its pane minus the bar on top; the others are parked outside the window
+/// instead of hidden: WebKit stops drawing hidden pages, parked ones keep running.
 pub fn layout(app: &AppHandle) {
     let s = app.state::<Shared>();
     let w = main_window(app);
@@ -188,59 +316,32 @@ pub fn layout(app: &AppHandle) {
         fix_panes(&mut p, &accounts);
         p.clone()
     };
-    let parked = LogicalPosition::new(size.width + 200.0, 0.0);
-    let (aw, ah) = ((size.width - RAIL).max(200.0), size.height.max(200.0));
-    let n = if overlay { 0 } else { panes.ids.len() };
-    const GAP: f64 = 1.0;
-    let rect = |i: usize| -> (f64, f64, f64, f64) {
-        match (panes.mode.as_str(), n) {
-            (_, 1) => (RAIL, 0.0, aw, ah),
-            ("rows", _) => {
-                let h = (ah - GAP) / 2.0;
-                (RAIL, i as f64 * (h + GAP), aw, h)
-            }
-            ("grid", _) => {
-                let (cols, rows) = (2.0, if n > 2 { 2.0 } else { 1.0 });
-                let (cw, rh) = ((aw - GAP) / cols, (ah - GAP * (rows - 1.0)) / rows);
-                (RAIL + (i % 2) as f64 * (cw + GAP), (i / 2) as f64 * (rh + GAP), cw, rh)
-            }
-            _ => {
-                let cw = (aw - GAP * (n as f64 - 1.0)) / n as f64;
-                (RAIL + i as f64 * (cw + GAP), 0.0, cw, ah)
-            }
-        }
-    };
+    let area = Rect { x: RAIL, y: 0.0, w: (size.width - RAIL).max(200.0), h: size.height.max(200.0) };
+    let shown: &[String] = if overlay { &[] } else { &panes.ids };
+    let g = geometry(&panes, shown, area);
 
-    if let Some(rail) = app.get_webview("rail") {
-        let _ = rail.set_position(LogicalPosition::new(0.0, 0.0));
-        let _ = rail.set_size(LogicalSize::new(if overlay { size.width } else { RAIL }, size.height));
+    if let Some(shell) = app.get_webview(SHELL) {
+        let _ = shell.set_position(LogicalPosition::new(0.0, 0.0));
+        let _ = shell.set_size(LogicalSize::new(size.width, size.height));
     }
-    for i in 0..MAX_PANES {
-        let Some(bar) = app.get_webview(&format!("bar-{i}")) else { continue };
-        if i < n {
-            let (x, y, w, _) = rect(i);
-            let _ = bar.set_position(LogicalPosition::new(x, y));
-            let _ = bar.set_size(LogicalSize::new(w, BAR));
-        } else {
-            let _ = bar.set_position(parked);
-        }
-    }
+    let parked = LogicalPosition::new(size.width + 200.0, 0.0);
+    let first = g.panes.first().map(|p| p.rect).unwrap_or(area);
     for a in &accounts {
         let Some(view) = app.get_webview(&label(&a.id)) else { continue };
-        match panes.ids.iter().position(|x| *x == a.id).filter(|i| *i < n) {
-            Some(i) => {
-                let (x, y, w, h) = rect(i);
-                let _ = view.set_size(LogicalSize::new(w, (h - BAR).max(100.0)));
-                let _ = view.set_position(LogicalPosition::new(x, y + BAR));
+        match g.panes.iter().find(|p| p.id == a.id) {
+            Some(p) => {
+                let r = p.rect;
+                let _ = view.set_size(LogicalSize::new(r.w.max(100.0), (r.h - BAR).max(100.0)));
+                let _ = view.set_position(LogicalPosition::new(r.x, r.y + BAR));
             }
             None => {
-                let (_, _, w, h) = rect(0);
-                let _ = view.set_size(LogicalSize::new(w.max(400.0), (h - BAR).max(300.0)));
+                let _ = view.set_size(LogicalSize::new(first.w.max(400.0), (first.h - BAR).max(300.0)));
                 let _ = view.set_position(parked);
             }
         }
     }
-    save_panes(app, &panes);
+    let _ = app.emit_to(SHELL, "geometry", g.clone());
+    *s.geometry.lock().unwrap() = g;
 }
 
 pub fn snapshot(app: &AppHandle) -> Value {
@@ -252,8 +353,9 @@ pub fn snapshot(app: &AppHandle) -> Value {
     let avatars = s.avatars.lock().unwrap().clone();
     let overlay = *s.overlay.lock().unwrap();
     let settings = s.settings.lock().unwrap().clone();
+    let geometry = s.geometry.lock().unwrap().clone();
     json!({
-        "accounts": accounts, "current": panes.ids.get(panes.focus), "panes": panes, "status": status,
+        "accounts": accounts, "current": panes.ids.get(panes.focus), "panes": panes, "geometry": geometry, "status": status,
         "unread": unread, "avatars": avatars, "overlay": overlay, "settings": settings,
         "layouts": LAYOUTS.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
         "version": app.package_info().version.to_string(), "dev": settings::is_dev_build(app),
@@ -265,10 +367,7 @@ pub fn snapshot(app: &AppHandle) -> Value {
 pub fn changed(app: &AppHandle) {
     let total: u32 = app.state::<Shared>().unread.lock().unwrap().values().sum();
     let _ = main_window(app).set_badge_count(if total > 0 { Some(total as i64) } else { None });
-    let _ = app.emit_to("rail", "changed", ());
-    for i in 0..MAX_PANES {
-        let _ = app.emit_to(format!("bar-{i}").as_str(), "changed", ());
-    }
+    let _ = app.emit_to(SHELL, "changed", ());
 }
 
 /// Clears the unread count of every account on screen (when you are looking at the window).
@@ -279,6 +378,15 @@ fn clear_visible(app: &AppHandle) {
     for id in ids {
         unread.remove(&id);
     }
+}
+
+/// After a change of the panes: lay them out again, save them, tell our page.
+fn panes_changed(app: &AppHandle) {
+    *app.state::<Shared>().overlay.lock().unwrap() = false;
+    clear_visible(app);
+    layout(app);
+    save_panes(app);
+    changed(app);
 }
 
 /// Shows an account: focuses its pane if it is on screen, otherwise puts it in the pane with focus.
@@ -302,13 +410,66 @@ pub fn select_account(app: &AppHandle, id: &str) {
             }
         }
     }
-    *s.overlay.lock().unwrap() = false;
-    clear_visible(app);
-    layout(app);
+    panes_changed(app);
     if let Some(view) = app.get_webview(&label(id)) {
         let _ = view.set_focus();
     }
-    changed(app);
+}
+
+/// Puts an account on screen next to the others ("single" becomes "side by side").
+pub fn add_to_screen(app: &AppHandle, id: &str) {
+    let s = app.state::<Shared>();
+    if !s.accounts.lock().unwrap().iter().any(|a| a.id == id) {
+        return;
+    }
+    {
+        let mut p = s.panes.lock().unwrap();
+        if !p.ids.iter().any(|x| x == id) {
+            if !split(&p.mode) {
+                p.mode = "columns".into();
+            }
+            p.ids.push(id.to_string());
+        }
+        p.focus = p.ids.iter().position(|x| x == id).unwrap_or(0);
+    }
+    panes_changed(app);
+    crate::refresh_menu(app);
+}
+
+/// Takes an account off the screen; with one left, the view becomes "single".
+pub fn remove_from_screen(app: &AppHandle, id: &str) {
+    let s = app.state::<Shared>();
+    {
+        let mut p = s.panes.lock().unwrap();
+        let Some(i) = p.ids.iter().position(|x| x == id) else { return };
+        if p.ids.len() < 2 {
+            return;
+        }
+        p.ids.remove(i);
+        if p.focus >= i && p.focus > 0 {
+            p.focus -= 1;
+        }
+        if p.ids.len() < 2 {
+            p.mode = "single".into();
+            p.focus = 0;
+        }
+    }
+    panes_changed(app);
+    crate::refresh_menu(app);
+}
+
+/// Only this account on screen.
+pub fn show_only(app: &AppHandle, id: &str) {
+    let s = app.state::<Shared>();
+    {
+        let mut p = s.panes.lock().unwrap();
+        if let Some(i) = p.ids.iter().position(|x| x == id) {
+            p.focus = i;
+        }
+    }
+    set_layout(app, "single");
+    select_account(app, id);
+    crate::refresh_menu(app);
 }
 
 /// The pane with this account gets the focus (you clicked into it), without moving anything.
@@ -325,19 +486,60 @@ fn focus_account(app: &AppHandle, id: &str) {
         }
     };
     if moved {
+        save_panes(app);
         changed(app);
     }
 }
 
+/// Switches the layout. Leaving "single" brings back the accounts of the last split view (all accounts the first
+/// time), with the account on screen among them; going to "single" keeps the account with focus.
 pub fn set_layout(app: &AppHandle, mode: &str) {
     if !LAYOUTS.iter().any(|(m, _)| *m == mode) {
         return;
     }
-    app.state::<Shared>().panes.lock().unwrap().mode = mode.to_string();
-    *app.state::<Shared>().overlay.lock().unwrap() = false;
+    let s = app.state::<Shared>();
+    let accounts = s.accounts.lock().unwrap().clone();
+    {
+        let mut p = s.panes.lock().unwrap();
+        let cur = p.ids.get(p.focus).cloned();
+        if split(mode) && !split(&p.mode) {
+            let mut ids = p.split.clone();
+            ids.retain(|id| accounts.iter().any(|a| &a.id == id));
+            if ids.len() < 2 {
+                ids = accounts.iter().map(|a| a.id.clone()).collect();
+            }
+            if let Some(c) = &cur {
+                if !ids.contains(c) {
+                    ids.insert(0, c.clone());
+                }
+            }
+            p.focus = cur.and_then(|c| ids.iter().position(|x| *x == c)).unwrap_or(0);
+            p.ids = ids;
+        } else if !split(mode) && split(&p.mode) {
+            p.split = p.ids.clone();
+        }
+        p.mode = mode.to_string();
+    }
+    panes_changed(app);
+}
+
+/// New sizes for the columns or the grid's rows (shares of the space, from dragging a divider; empty: equal).
+/// Saved when the drag ends.
+pub fn resize(app: &AppHandle, axis: &str, sizes: Vec<f64>, done: bool) {
+    let s = app.state::<Shared>();
+    {
+        let mut p = s.panes.lock().unwrap();
+        let sizes = if sizes.iter().all(|x| x.is_finite() && *x > 0.0) { sizes } else { vec![] };
+        match axis {
+            "cols" => p.cols = sizes,
+            "rows" => p.rows = sizes,
+            _ => return,
+        }
+    }
     layout(app);
-    clear_visible(app);
-    changed(app);
+    if done {
+        save_panes(app);
+    }
 }
 
 /// Moves to the next (step 1) or previous (step -1) account.
@@ -378,7 +580,7 @@ pub fn navigate_current(app: &AppHandle, action: &str) {
 pub fn show_screen(app: &AppHandle, screen: &str) {
     *app.state::<Shared>().overlay.lock().unwrap() = true;
     layout(app);
-    let _ = app.emit_to("rail", "screen", screen);
+    let _ = app.emit_to(SHELL, "screen", screen);
 }
 
 pub fn window_focus(app: &AppHandle, focused: bool) {
@@ -428,10 +630,7 @@ fn on_avatar(app: &AppHandle, id: &str, img: &str) {
         let _ = fs::write(dir.join(format!("{id}.txt")), img);
     }
     let payload = json!({ "account": id, "img": img });
-    let _ = app.emit_to("rail", "avatar", payload.clone());
-    for i in 0..MAX_PANES {
-        let _ = app.emit_to(format!("bar-{i}").as_str(), "avatar", payload.clone());
-    }
+    let _ = app.emit_to(SHELL, "avatar", payload);
 }
 
 // ---- commands for our own pages (capabilities/ui.json) ----
@@ -467,12 +666,30 @@ pub async fn layout_mode(app: AppHandle, mode: String) {
     crate::refresh_menu(&app);
 }
 
+/// What a pane's menu or the rail asks for one account: "add" (to the screen), "remove" (from it), "only".
 #[tauri::command]
-pub async fn focus_pane(app: AppHandle, index: usize) {
-    let id = app.state::<Shared>().panes.lock().unwrap().ids.get(index).cloned();
-    if let Some(id) = id {
-        select_account(&app, &id);
+pub async fn pane(app: AppHandle, id: String, action: String) {
+    match action.as_str() {
+        "add" => add_to_screen(&app, &id),
+        "remove" => remove_from_screen(&app, &id),
+        "only" => show_only(&app, &id),
+        _ => {}
     }
+}
+
+#[tauri::command]
+pub async fn resize_panes(app: AppHandle, axis: String, sizes: Vec<f64>, done: bool) {
+    resize(&app, &axis, sizes, done);
+}
+
+#[tauri::command]
+pub async fn test_notification(app: AppHandle) -> Result<(), String> {
+    app.notification()
+        .builder()
+        .title("MultiMuse")
+        .body("Notifications work. You get one like this when a Muse replies in an account you aren't looking at.")
+        .show()
+        .map_err(|e| e.to_string())
 }
 
 fn new_id(list: &[Account], name: &str) -> String {
@@ -503,7 +720,12 @@ pub async fn add(app: AppHandle, name: String, color: String) -> Result<String, 
         save(&app, &list);
     }
     crate::refresh_menu(&app);
-    select_account(&app, &id);
+    let split_view = split(&s.panes.lock().unwrap().mode);
+    if split_view {
+        add_to_screen(&app, &id);
+    } else {
+        select_account(&app, &id);
+    }
     Ok(id)
 }
 
@@ -556,6 +778,7 @@ pub async fn remove(app: AppHandle, id: String, forget: bool) -> Result<(), Stri
     crate::refresh_menu(&app);
     *s.overlay.lock().unwrap() = empty;
     layout(&app);
+    save_panes(&app);
     changed(&app);
     Ok(())
 }
@@ -620,5 +843,75 @@ pub fn report(app: AppHandle, account: String, kind: String, payload: Value) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn panes(mode: &str, n: usize) -> (Panes, Vec<String>) {
+        let ids: Vec<String> = (0..n).map(|i| format!("a{i}")).collect();
+        (Panes { mode: mode.into(), ids: ids.clone(), ..Default::default() }, ids)
+    }
+    const AREA: Rect = Rect { x: 76.0, y: 0.0, w: 1206.0, h: 800.0 };
+
+    #[test]
+    fn grid_shapes() {
+        assert_eq!(shape("grid", 2), (2, 1));
+        assert_eq!(shape("grid", 3), (2, 2));
+        assert_eq!(shape("grid", 5), (3, 2));
+        assert_eq!(shape("grid", 7), (3, 3));
+        assert_eq!(shape("columns", 5), (5, 1));
+        assert_eq!(shape("single", 1), (1, 1));
+    }
+
+    #[test]
+    fn columns_fill_the_width() {
+        let (p, ids) = panes("columns", 3);
+        let g = geometry(&p, &ids, AREA);
+        assert_eq!(g.panes.len(), 3);
+        assert_eq!(g.dividers.len(), 2);
+        let last = g.panes[2].rect;
+        assert!((last.x + last.w - (AREA.x + AREA.w)).abs() < 1e-6);
+        assert!((g.panes[0].rect.w - (1206.0 - 2.0 * GAP) / 3.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_last_pane_of_a_short_grid_row_stretches() {
+        let (p, ids) = panes("grid", 3);
+        let g = geometry(&p, &ids, AREA);
+        assert!((g.panes[2].rect.w - AREA.w).abs() < 1e-6);
+        // One column divider in the top row, one row divider; none crosses the wide pane.
+        assert_eq!(g.dividers.iter().filter(|d| d.axis == "cols").count(), 1);
+        assert_eq!(g.dividers.iter().filter(|d| d.axis == "rows").count(), 1);
+    }
+
+    #[test]
+    fn saved_sizes_apply_only_when_they_fit() {
+        let (mut p, ids) = panes("columns", 2);
+        p.cols = vec![3.0, 1.0];
+        let g = geometry(&p, &ids, AREA);
+        assert!((g.panes[0].rect.w / g.panes[1].rect.w - 3.0).abs() < 1e-6);
+        p.cols = vec![1.0, 1.0, 1.0];
+        let g = geometry(&p, &ids, AREA);
+        assert!((g.panes[0].rect.w - g.panes[1].rect.w).abs() < 1e-6);
+    }
+
+    #[test]
+    fn old_layouts_and_too_few_accounts_are_fixed() {
+        let accounts: Vec<Account> = (0..3)
+            .map(|i| Account { id: format!("a{i}"), name: format!("A{i}"), color: String::new(), profile: String::new() })
+            .collect();
+        let mut p = Panes { mode: "three".into(), ids: vec!["a0".into(), "a1".into(), "a2".into()], ..Default::default() };
+        fix_panes(&mut p, &accounts);
+        assert_eq!(p.mode, "columns");
+        assert_eq!(p.ids.len(), 3);
+        let mut p = Panes { mode: "grid".into(), ids: vec!["a1".into(), "gone".into()], ..Default::default() };
+        fix_panes(&mut p, &accounts);
+        assert_eq!(p.ids, vec!["a1".to_string(), "a0".to_string()]);
+        let mut p = Panes { mode: "columns".into(), ids: vec!["a0".into(), "a1".into()], focus: 1, ..Default::default() };
+        fix_panes(&mut p, &accounts[..1]);
+        assert_eq!((p.mode.as_str(), p.ids.len()), ("single", 1));
     }
 }

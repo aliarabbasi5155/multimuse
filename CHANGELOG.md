@@ -2,16 +2,19 @@
 
 ## 0.2.0 (unreleased)
 
-- Layouts: one account, two side by side or stacked, three, or a grid of four; ⌘⌥1–5 and a layout button.
+- Layouts: one account, side by side, or a grid, with as many accounts on screen as you like; drag the dividers
+  to resize the panes (double-click: equal sizes); ⌘-click an account to show it beside the others; ⌘⌥1–3.
 - Each signed-in account's icon is its Muse's live, animated avatar.
 - Voice calls: the app now asks macOS for the microphone (calls failed silently before).
 - Accounts need only a name; the sign-in email field is gone.
 - First Android build (`mobile/android`).
-- New look (designed in Google Stitch): account rail, a bar with back / reload / home, full-window screens.
+- New look (designed in Google Stitch): account rail, full-window screens, and a quiet bar on each pane
+  (back / forward, reload, and a ⋯ menu with Muse home and the pane's actions).
 - Welcome screen; add, edit, reorder (drag) and remove accounts; removing can also delete the account's sign-in.
 - Accounts not on screen keep running: a notification and a Dock badge when a Muse replies there.
 - Menu with shortcuts: ⌘1–9 accounts, Ctrl+Tab next, ⌘N add, ⌘E edit, ⌘R reload, ⌘[ ⌘] back/forward.
-- Settings: notifications, reply preview, local control API (off by default).
+- Settings: notifications (with a test button), reply preview, local control API (off by default).
+- Light on the computer: the live avatars and the reply check cost a fraction of what they did in early builds.
 - Remembers the window's size and place; one copy of the app at a time; closing the window on macOS keeps it running.
 
 ## 0.1.0
