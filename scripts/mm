@@ -3,6 +3,8 @@
 #   scripts/mm state                 accounts, the one on screen, each page's state
 #   scripts/mm select <id>           show an account
 #   scripts/mm home <id>             send an account back to Muse's home page
+#   scripts/mm screen add|settings|edit:<id>   open one of the app's screens
+#   scripts/mm screen add|settings|edit:<id>   open one of the app.s screens
 #   echo 'return document.title' | scripts/mm eval <id>    run code in an account's page, print what it returns
 set -e
 DIR="$HOME/Library/Application Support/com.multimuse.${MM_FLAVOR:-dev}"
@@ -11,8 +13,8 @@ PORT=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))[\"control
 URL=http://127.0.0.1:$PORT
 case "$1" in
   state) curl -s -H "Authorization: Bearer $TOKEN" "$URL/state" ;;
-  select|home) curl -s -X POST -H "Authorization: Bearer $TOKEN" "$URL/$1/$2" ;;
+  select|home|screen) curl -s -X POST -H "Authorization: Bearer $TOKEN" "$URL/$1/$2" ;;
   eval) curl -s -m 40 -H "Authorization: Bearer $TOKEN" --data-binary @- "$URL/eval/$2" ;;
-  *) sed -n '2,7p' "$0"; exit 1 ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
 esac
 echo

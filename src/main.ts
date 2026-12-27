@@ -1,92 +1,292 @@
-// The sidebar: one button per Muse account, a home button, and the form to add an account.
+// The account rail on the left. When a screen is open (welcome, add, edit, settings) this page covers the window.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { Menu } from "@tauri-apps/api/menu";
+import { Account, ICONS, LOGO, PALETTE, Settings, State, colorOf, esc, getState } from "./shared";
 
-type Account = { id: string; name: string; login: string; note: string; color: string };
-type Status = { url?: string; title?: string; unread?: number; needsLogin?: boolean };
-type Snapshot = {
-  accounts: Account[];
-  current: string | null;
-  status: Record<string, Status>;
-  wide: boolean;
-};
-
-const PALETTE = ["#7c5cff", "#ff6b6b", "#2ec4b6", "#ffb703", "#3a86ff", "#ef476f", "#06d6a0", "#8338ec"];
 const root = document.getElementById("app")!;
-let state: Snapshot = { accounts: [], current: null, status: {}, wide: false };
-
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+let state: State;
+/** The open screen: null (just the rail), "welcome", "add", "settings" or "edit:<id>". */
+let screen: string | null = null;
+let dragging: string | null = null;
 
 async function refresh() {
-  state = await invoke<Snapshot>("accounts");
+  state = await getState();
+  document.body.classList.toggle("mac", state.platform === "macos");
+  if (!state.accounts.length) screen = "welcome";
+  else if (!state.overlay) screen = null;
   render();
 }
 
-function accountButton(a: Account, i: number): string {
-  const st = state.status[a.id] ?? {};
-  const color = a.color || PALETTE[i % PALETTE.length];
-  const tip = [a.name, a.login, a.note].filter(Boolean).join("\n");
-  const badge = st.unread ? `<span class="badge">${st.unread}</span>` : "";
-  const warn = st.needsLogin ? `<span class="warn" title="Not signed in">!</span>` : "";
-  return `<button class="acct ${a.id === state.current ? "on" : ""}" data-id="${esc(a.id)}" title="${esc(tip)}">
-      <span class="dot" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}${badge}${warn}</span>
-      <span class="name">${esc(a.name)}</span>
+async function openScreen(s: string | null) {
+  screen = s;
+  await invoke("overlay", { open: s !== null });
+  render();
+}
+
+// ---------- the rail ----------
+
+function railItem(a: Account, i: number): string {
+  const unread = state.unread[a.id] ?? 0;
+  const signedOut = state.status[a.id]?.needsLogin;
+  const tip = [a.name, a.login, signedOut ? "Not signed in" : "", i < 9 ? `⌘${i + 1}` : ""].filter(Boolean).join("\n");
+  return `<button class="acct ${a.id === state.current ? "on" : ""}" draggable="true" data-id="${esc(a.id)}" title="${esc(tip)}">
+      <span class="avatar" style="--c:${esc(colorOf(a, i))}">${esc(a.name.slice(0, 1).toUpperCase())}
+        ${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}
+        ${signedOut ? `<span class="signed-out"></span>` : ""}
+      </span>
+      <span class="label">${esc(a.name)}</span>
     </button>`;
 }
 
-function render() {
-  if (state.wide) {
-    root.innerHTML = `<form class="add">
-        <h2>Add a Muse account</h2>
-        <label>Name<input name="name" required placeholder="aliar" /></label>
-        <label>Sign-in email or phone<input name="login" placeholder="you@gmail.com" /></label>
-        <label>Note<input name="note" placeholder="where else it runs" /></label>
-        <label>Colour<input name="color" type="color" value="${PALETTE[state.accounts.length % PALETTE.length]}" /></label>
-        <p class="hint">The email is typed into Muse's sign-in page for you; you only enter the code Muse sends.</p>
-        <div class="row"><button type="button" class="ghost" id="cancel">Cancel</button><button type="submit">Add</button></div>
-      </form>`;
-    root.querySelector("#cancel")!.addEventListener("click", () => invoke("widen", { wide: false }).then(refresh));
-    root.querySelector("form")!.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = new FormData(e.target as HTMLFormElement);
-      await invoke("add", {
-        name: String(f.get("name")).trim(),
-        login: String(f.get("login")).trim(),
-        note: String(f.get("note")).trim(),
-        color: String(f.get("color")),
-      });
-      await refresh();
-    });
-    return;
-  }
-  root.innerHTML = `<nav>
-      ${state.accounts.map(accountButton).join("")}
-      ${state.accounts.length ? "" : `<p class="empty">No accounts yet</p>`}
-    </nav>
-    <footer>
-      <button class="tool" id="home" title="Back to Muse's home page">⌂</button>
-      <button class="tool" id="plus" title="Add a Muse account">+</button>
-    </footer>`;
-  root.querySelectorAll<HTMLButtonElement>(".acct").forEach((b) =>
-    b.addEventListener("click", () => invoke("select", { id: b.dataset.id }).then(refresh)),
-  );
-  root.querySelector("#home")!.addEventListener("click", () => invoke("home", { id: state.current }));
-  root.querySelector("#plus")!.addEventListener("click", () => invoke("widen", { wide: true }).then(refresh));
+function renderRail(): string {
+  return `<div class="rail">
+      <div class="rail-top" data-tauri-drag-region></div>
+      <nav class="accounts">${state.accounts.map(railItem).join("")}</nav>
+      <div class="rail-tools">
+        <button class="tool" id="add" title="Add account (⌘N)">${ICONS.plus}</button>
+        <button class="tool" id="settings" title="Settings (⌘,)">${ICONS.gear}</button>
+      </div>
+    </div>`;
 }
 
-// Cmd/Ctrl + 1..9 picks an account while the sidebar has focus.
-window.addEventListener("keydown", (e) => {
-  const n = Number(e.key);
-  if ((e.metaKey || e.ctrlKey) && n >= 1 && n <= state.accounts.length) {
-    invoke("select", { id: state.accounts[n - 1].id }).then(refresh);
+async function accountMenu(id: string) {
+  const menu = await Menu.new({
+    items: [
+      { id: "edit", text: "Edit…", action: () => openScreen(`edit:${id}`) },
+      { id: "reload", text: "Reload", action: () => invoke("select", { id }).then(() => invoke("nav", { action: "reload" })) },
+      { id: "home", text: "Muse home", action: () => invoke("select", { id }).then(() => invoke("nav", { action: "home" })) },
+    ],
+  });
+  await menu.popup();
+}
+
+function wireRail() {
+  root.querySelectorAll<HTMLButtonElement>(".acct").forEach((b) => {
+    const id = b.dataset.id!;
+    b.addEventListener("click", () => invoke("select", { id }));
+    b.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      accountMenu(id);
+    });
+    b.addEventListener("dragstart", (e) => {
+      dragging = id;
+      e.dataTransfer!.effectAllowed = "move";
+      b.classList.add("dragging");
+    });
+    b.addEventListener("dragend", () => {
+      dragging = null;
+      b.classList.remove("dragging");
+      const ids = [...root.querySelectorAll<HTMLElement>(".acct")].map((x) => x.dataset.id!);
+      if (ids.join() !== state.accounts.map((a) => a.id).join()) invoke("reorder", { ids });
+    });
+    // While dragging, the buttons are moved in place (re-drawing them would end the drag).
+    b.addEventListener("dragover", (e) => {
+      if (!dragging || dragging === id) return;
+      e.preventDefault();
+      const nav = b.parentElement!;
+      const src = nav.querySelector<HTMLElement>(`[data-id="${CSS.escape(dragging)}"]`);
+      if (!src) return;
+      const kids = [...nav.children];
+      nav.insertBefore(src, kids.indexOf(src) < kids.indexOf(b) ? b.nextSibling : b);
+    });
+  });
+  root.querySelector("#add")?.addEventListener("click", () => openScreen("add"));
+  root.querySelector("#settings")?.addEventListener("click", () => openScreen("settings"));
+}
+
+// ---------- the screens ----------
+
+function shell(title: string, body: string, closable = true): string {
+  return `<div class="screen">
+      <div class="screen-drag" data-tauri-drag-region></div>
+      <div class="card">
+        <header><h1>${title}</h1>${closable ? `<button class="icon-btn" id="close" title="Close (Esc)">${ICONS.close}</button>` : ""}</header>
+        ${body}
+      </div>
+    </div>`;
+}
+
+function welcome(): string {
+  return `<div class="screen">
+      <div class="screen-drag" data-tauri-drag-region></div>
+      <div class="welcome">
+        ${LOGO}
+        <h1>All your Muse accounts, one window</h1>
+        <p class="lead">Add each account once. MultiMuse keeps every one signed in on its own and running side by side.</p>
+        <ul class="points">
+          <li>${ICONS.layers}<div><b>Separate and signed in</b><span>Each account has its own cookies and storage. Sign in once, stay signed in.</span></div></li>
+          <li>${ICONS.bell}<div><b>Never miss a reply</b><span>A notification and a badge when a Muse answers in an account you aren't looking at.</span></div></li>
+          <li>${ICONS.lock}<div><b>Stays on your computer</b><span>No servers, no tracking. Your accounts talk only to Muse.</span></div></li>
+        </ul>
+        <button class="primary big" id="first">Add your first account</button>
+        <p class="fine">MultiMuse is an independent open-source app. It is not made by or affiliated with Meta.</p>
+      </div>
+    </div>`;
+}
+
+function swatches(selected: string): string {
+  const colors = PALETTE.includes(selected) ? PALETTE : [selected, ...PALETTE];
+  return `<div class="swatches">${colors.map(
+    (c) => `<button type="button" class="swatch ${c === selected ? "on" : ""}" data-color="${c}" style="--c:${c}" title="${c}"></button>`,
+  ).join("")}</div>`;
+}
+
+function accountForm(a?: Account): string {
+  const color = a?.color || PALETTE[state.accounts.length % PALETTE.length];
+  const editing = !!a;
+  return shell(
+    editing ? "Edit account" : "Add a Muse account",
+    `<form id="account-form">
+      <label>Name<input name="name" required maxlength="40" placeholder="Work, Personal, Research…" value="${esc(a?.name ?? "")}" autofocus /></label>
+      <label><span>Sign-in email or phone <span class="opt">optional</span></span>
+        <input name="login" placeholder="you@example.com" value="${esc(a?.login ?? "")}" autocomplete="off" />
+        <small>Typed into Muse's sign-in page for you, so you only enter the code Muse sends. Kept on this computer.</small>
+      </label>
+      <label>Colour${swatches(color)}<input type="hidden" name="color" value="${esc(color)}" /></label>
+      <p class="error" id="form-error"></p>
+      <div class="actions">
+        <button type="button" class="ghost" id="cancel">Cancel</button>
+        <button type="submit" class="primary">${editing ? "Save" : "Add account"}</button>
+      </div>
+    </form>
+    ${
+      editing
+        ? `<section class="danger">
+        <h2>Remove this account</h2>
+        <label class="check"><input type="checkbox" id="forget" checked /> Also delete its sign-in and data from this computer</label>
+        <button class="danger-btn" id="remove">Remove ${esc(a!.name)}</button>
+      </section>`
+        : ""
+    }`,
+    state.accounts.length > 0,
+  );
+}
+
+function toggle(id: keyof Settings, on: boolean, title: string, text: string): string {
+  return `<label class="row-toggle"><div><b>${title}</b><span>${text}</span></div>
+      <input type="checkbox" class="switch" data-setting="${id}" ${on ? "checked" : ""} /></label>`;
+}
+
+function settingsScreen(): string {
+  const s = state.settings;
+  const mod = state.platform === "macos" ? "⌘" : "Ctrl+";
+  const keys = [
+    [`${mod}1 … ${mod}9`, "Show account 1 to 9"],
+    ["Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous account"],
+    [`${mod}N`, "Add an account"],
+    [`${mod}E`, "Edit the account on screen"],
+    [`${mod}R`, "Reload"],
+    [`${mod}[ / ${mod}]`, "Back / forward"],
+    [`${mod}Shift+H`, "Muse home"],
+  ];
+  return shell(
+    "Settings",
+    `<section>
+      <h2>Notifications</h2>
+      ${toggle("notifications", s.notifications, "Notify me about replies", "When a Muse answers in an account you aren't looking at.")}
+      ${toggle("notification_preview", s.notification_preview, "Show the reply's first words", "Off: the notification only says “New reply”.")}
+    </section>
+    <section>
+      <h2>Keyboard</h2>
+      <dl class="keys">${keys.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    </section>
+    <section>
+      <h2>Developers</h2>
+      ${toggle("control_api", s.control_api, "Local control API", `Lets scripts on this computer read and drive your accounts (127.0.0.1:${s.control_port}, token in the app's data folder). Takes effect after a restart.`)}
+    </section>
+    <section class="about">
+      ${LOGO}<div><b>MultiMuse ${esc(state.version)}${state.dev ? " · Dev" : ""}</b>
+      <span>Independent open-source app, not affiliated with Meta. Your data stays on this computer.</span></div>
+    </section>`,
+  );
+}
+
+function wireScreen() {
+  root.querySelector("#close")?.addEventListener("click", () => openScreen(null));
+  root.querySelector("#cancel")?.addEventListener("click", () => openScreen(null));
+  root.querySelector("#first")?.addEventListener("click", () => openScreen("add"));
+
+  const form = root.querySelector<HTMLFormElement>("#account-form");
+  if (form) {
+    form.querySelectorAll<HTMLButtonElement>(".swatch").forEach((b) =>
+      b.addEventListener("click", () => {
+        form.querySelectorAll(".swatch").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+        (form.elements.namedItem("color") as HTMLInputElement).value = b.dataset.color!;
+      }),
+    );
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const fields = { name: String(f.get("name")), login: String(f.get("login")), color: String(f.get("color")) };
+      try {
+        if (screen?.startsWith("edit:")) {
+          const id = screen.slice(5);
+          const note = state.accounts.find((a) => a.id === id)?.note ?? "";
+          await invoke("update", { id, note, ...fields });
+          await invoke("select", { id });
+        } else {
+          await invoke("add", { note: "", ...fields });
+        }
+        screen = null;
+        await refresh();
+      } catch (err) {
+        root.querySelector("#form-error")!.textContent = String(err);
+      }
+    });
   }
+  root.querySelector("#remove")?.addEventListener("click", async () => {
+    const id = screen!.slice(5);
+    const forget = root.querySelector<HTMLInputElement>("#forget")!.checked;
+    await invoke("remove", { id, forget });
+    screen = null;
+    await refresh();
+  });
+  root.querySelectorAll<HTMLInputElement>("[data-setting]").forEach((input) =>
+    input.addEventListener("change", async () => {
+      const value = { ...state.settings, [input.dataset.setting!]: input.checked };
+      await invoke("save_settings", { value });
+      state.settings = value;
+    }),
+  );
+}
+
+/** Draws the rail, and the open screen only when `withScreen` (so typing in a form is never wiped). */
+function render(withScreen = true) {
+  if (!state) return;
+  if (withScreen || !root.querySelector("#rail-slot")) {
+    let body = "";
+    if (screen === "welcome") body = welcome();
+    else if (screen === "add") body = accountForm();
+    else if (screen === "settings") body = settingsScreen();
+    else if (screen?.startsWith("edit:")) {
+      const a = state.accounts.find((x) => x.id === screen!.slice(5));
+      body = a ? accountForm(a) : "";
+    }
+    root.innerHTML = `<div class="with-screen"><div id="rail-slot"></div>${body}</div>`;
+    if (body) wireScreen();
+  }
+  const slot = root.querySelector<HTMLElement>("#rail-slot")!;
+  slot.innerHTML = state.accounts.length || !screen ? renderRail() : "";
+  wireRail();
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && screen && screen !== "welcome") openScreen(null);
 });
 
-listen<{ account: string; payload: Status }>("status", (e) => {
-  const before = JSON.stringify(state.status[e.payload.account] ?? {});
-  state.status[e.payload.account] = e.payload.payload;
-  if (!state.wide && before !== JSON.stringify(e.payload.payload)) render();
+listen("changed", async () => {
+  state = await getState();
+  if (!state.accounts.length) screen = "welcome";
+  else if (!state.overlay) screen = null;
+  render(false);
 });
-listen("changed", refresh);
+listen<string>("screen", (e) => {
+  screen = e.payload;
+  getState().then((s) => {
+    state = s;
+    render();
+  });
+});
 refresh();

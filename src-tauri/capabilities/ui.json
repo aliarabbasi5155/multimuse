@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ui",
+  "description": "Our own pages (the rail and the bar): every MultiMuse command.",
+  "windows": ["main"],
+  "webviews": ["rail", "bar"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "allow-state",
+    "allow-select",
+    "allow-nav",
+    "allow-overlay",
+    "allow-add",
+    "allow-update",
+    "allow-remove",
+    "allow-reorder",
+    "allow-save-settings",
+    "allow-open-link",
+    "notification:default"
+  ]
+}

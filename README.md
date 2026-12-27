@@ -1,31 +1,88 @@
-# MultiMuse
+<p align="center"><img src="design/icon.png" width="96" alt="" /></p>
 
-Several Muse accounts in one window. Each account is Muse's own web app (https://muse.ai) in a web view with
-its own browsing profile, so every account stays signed in on its own and keeps running while another is on
-screen. Built with Tauri 2 (Rust core, the sidebar in TypeScript).
+<h1 align="center">MultiMuse</h1>
+
+<p align="center">All your Muse accounts in one window: each signed in on its own, all running side by side.</p>
+
+<p align="center"><img src="docs/screenshot.png" width="820" alt="MultiMuse with several accounts in the rail and one Muse page open" /></p>
+
+[Muse](https://muse.ai) signs in one account per browser or app. MultiMuse is a small desktop app that keeps
+several accounts open at once. Every account is Muse's own web app in its own browser profile, so their
+sign-ins never mix, and the ones you are not looking at keep running and tell you when they reply.
+
+> MultiMuse is an independent open-source project. It is not made by, endorsed by or affiliated with Meta.
+
+## Features
+
+- **One window, many accounts.** A rail of accounts on the left, each with its own colour. Switch with a click,
+  `⌘1`–`⌘9` or `Ctrl+Tab`. Drag to reorder.
+- **Separate and signed in.** Each account has its own cookies and storage. Sign in once; it stays signed in.
+- **Never miss a reply.** A notification and an unread badge (also on the Dock icon) when a Muse answers in an
+  account you are not looking at. The preview text can be turned off.
+- **Faster sign-in.** Give an account its sign-in email or phone and MultiMuse types it into Muse's login page;
+  you only enter the code.
+- **Private.** No servers, no analytics, no accounts of ours. Your accounts talk only to Muse. Removing an account
+  can also delete its sign-in from your computer.
+- **Light.** Built with [Tauri](https://tauri.app): it uses the system's web view, about 13 MB.
+
+## Install
+
+Download the latest build for your system from [Releases](../../releases).
+
+- **macOS 14 or later** (Apple Silicon or Intel). The app is not notarized by Apple yet: the first time,
+  right-click MultiMuse in Applications and choose **Open**, then **Open** again.
+- **Windows 10/11** (needs the WebView2 runtime, already part of Windows 11).
+- **Linux** (AppImage or .deb; WebKitGTK 4.1).
+
+Mobile (Android, iOS) is not supported yet.
 
 ## Use
 
-- Click an account in the sidebar (or Cmd+1…9) to show it. `⌂` takes the shown account back to Muse's home page.
-- `+` adds an account. Its sign-in email is typed into Muse's login page for you; you only enter the code.
-- Sign-ins are kept: you sign in to each account once.
+1. Click **Add your first account**, give it a name, and optionally its sign-in email or phone.
+2. Sign in to Muse in the page that opens. Repeat for each account.
+3. Right-click an account for Edit, Reload or Muse home; settings are behind the gear (`⌘,`).
 
-Your data stays on this computer: the account list in
-`~/Library/Application Support/com.multimuse.desktop/accounts.json`, each sign-in in
-`~/Library/WebKit/com.multimuse.desktop/WebsiteDataStore/<profile id>`.
+| Shortcut (macOS; Ctrl on Windows/Linux) | Does |
+| --- | --- |
+| `⌘1` … `⌘9` | Show account 1 to 9 |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous account |
+| `⌘N` / `⌘E` | Add an account / edit the one on screen |
+| `⌘R`, `⌘[`, `⌘]`, `⌘⇧H` | Reload, back, forward, Muse home |
 
-## Build
+## Privacy and data
+
+Everything stays on your computer:
+
+| What | Where (macOS) |
+| --- | --- |
+| Account list and settings | `~/Library/Application Support/com.multimuse.desktop/` |
+| Each account's sign-in, cookies, storage | `~/Library/WebKit/com.multimuse.desktop/WebsiteDataStore/<profile id>` |
+
+On Windows and Linux the same live in the app's data folder. MultiMuse sends nothing anywhere: the only network
+traffic is each account's own Muse page.
+
+## For developers
 
 ```sh
 npm install
-npx tauri dev                    # dev run (sidebar from Vite on 127.0.0.1:8161)
-npx tauri build --bundles app    # src-tauri/target/release/bundle/macos/MultiMuse.app
+npx tauri dev                     # run from source (Vite on 127.0.0.1:8161)
+npx tauri build                   # installers for this system
 ```
 
-Needs macOS 14+ (per-account profiles). Windows, Linux, Android and iOS come next.
+- `src/` our pages: the account rail and full-window screens (`index.html`, `main.ts`) and the bar (`bar.ts`).
+- `src-tauri/src/` the app: window and menu (`lib.rs`), accounts and their web views (`accounts.rs`),
+  settings, the control API (`control.rs`), and `bridge.js`, the small script that runs in each Muse page.
+- Muse's pages can call exactly one app command (`report`); see `src-tauri/capabilities/`.
+- Pushing a tag `v*` builds macOS, Windows and Linux on GitHub Actions into a draft release.
 
-## Control API (for tools, not people)
+**Local control API** (off by default; Settings → Developers): `127.0.0.1:8162`, every request with
+`Authorization: Bearer <token>` from `control-token` in the app's data folder. `GET /state`,
+`POST /select/<id>`, `POST /home/<id>`, `POST /eval/<id>` (the body of an async function, run in that
+account's page; its return value comes back as JSON). `scripts/mm` wraps it (`MM_FLAVOR=desktop`).
 
-`127.0.0.1:8160`, every request with `Authorization: Bearer <token>` from the app folder's `control-token`.
-`scripts/mm state | select <id> | home <id> | eval <id>` wraps it. `eval` runs the body of an async
-function in an account's page and returns its result.
+**Known limits.** When the whole window is covered or minimised, the system pauses its web pages; replies that
+arrive then show when you come back. Windows and Linux builds are compiled by CI but have had less testing.
+
+## Licence
+
+[MIT](LICENSE)
