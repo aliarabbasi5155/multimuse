@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -18,12 +19,20 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.InputFilter
+import android.text.TextUtils
+import android.transition.ChangeBounds
+import android.transition.Fade
+import android.transition.TransitionManager
+import android.transition.TransitionSet
 import android.util.Base64
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
+import android.view.animation.PathInterpolator
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -32,9 +41,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
@@ -43,14 +52,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+private const val BAR = 48 // dp: the bar above each pane
+private const val BG = "#121214"
+private const val CARD = "#1C1C20"
+private const val LINE = "#2A2A2F"
+private const val TEXT = "#F4F4F5"
+private const val MUTED = "#A1A1AA"
+private const val ACCENT = "#8B7CFF"
+private const val AMBER = "#FFBA49"
+private const val RED = "#E5484D"
+
+/** Material's standard easing: quick start, soft landing. */
+private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
+
 /**
  * MultiMuse for Android: several Muse accounts in one app. Each account is muse.ai in its own WebView with its
- * own WebView profile (cookies, storage), so every account stays signed in on its own. All accounts stay alive;
- * the rail at the bottom switches, and "stacked" shows two at once. Replies in accounts you are not looking at
- * bring a badge and a notification; each account's picture follows its own Muse avatar, live.
+ * own WebView profile (cookies, storage), so every account stays signed in on its own. All accounts stay alive.
+ * The bar at the top of each pane shows its account: tap the name to switch or add accounts; the split button shows
+ * two at once. Replies in accounts you are not looking at bring a badge and a notification.
  */
-private const val BAR = 44 // dp: the bar above each pane
-
 class MainActivity : Activity() {
     data class Account(val id: String, var name: String, var color: String, val profile: String)
 
@@ -65,61 +85,11 @@ class MainActivity : Activity() {
     private var stacked = false
     private var foreground = false
 
+    private lateinit var root: FrameLayout
     private lateinit var stage: FrameLayout
-    private lateinit var rail: LinearLayout
-    private lateinit var tools: LinearLayout
     private lateinit var empty: LinearLayout
     private val bars = mutableListOf<PaneBar>()
-
-    /** The bar above one pane: the account's face and name, then back, forward, reload and the ⋯ menu. */
-    private inner class PaneBar {
-        var id: String? = null
-        val face = FrameLayout(this@MainActivity)
-        val name = TextView(this@MainActivity).apply {
-            setTextColor(Color.parseColor("#F4F4F5")); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(9), 0, dp(6), 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-        val chip = TextView(this@MainActivity).apply {
-            text = "Not signed in"; textSize = 10.5f; setTextColor(Color.parseColor("#FFBA49")); setPadding(dp(7), dp(1), dp(7), dp(2))
-            background = GradientDrawable().apply { setColor(Color.parseColor("#26FFBA49")); cornerRadius = dp(9).toFloat() }
-        }
-        val back = iconButton(R.drawable.ic_back, "Back") { id?.let { views[it]?.takeIf { v -> v.canGoBack() }?.goBack() } }
-        val forward = iconButton(R.drawable.ic_forward, "Forward") { id?.let { views[it]?.takeIf { v -> v.canGoForward() }?.goForward() } }
-        val reload = iconButton(R.drawable.ic_reload, "Reload") { id?.let { views[it]?.reload() } }
-        val more = iconButton(R.drawable.ic_more, "More") { v -> id?.let { paneMenu(it, v) } }
-        val line = View(this@MainActivity)
-        val view = FrameLayout(this@MainActivity).apply {
-            setBackgroundColor(Color.parseColor("#121214"))
-            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(4), 0) }
-            row.addView(face, LinearLayout.LayoutParams(dp(24), dp(24)))
-            row.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { weight = 0f })
-            row.addView(chip)
-            row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            listOf(back, forward, reload, more).forEach { row.addView(it) }
-            addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(line, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1), Gravity.BOTTOM))
-            setOnClickListener { this@PaneBar.id?.let { if (it != current) select(it) } }
-        }
-
-        fun bind(account: Account, focused: Boolean) {
-            if (id != account.id || face.childCount == 0) {
-                face.removeAllViews()
-                face.addView(faceView(account, dp(24)), FrameLayout.LayoutParams(dp(24), dp(24)))
-            }
-            id = account.id
-            name.text = account.name
-            chip.visibility = if (needsLogin[account.id] == true) View.VISIBLE else View.GONE
-            line.setBackgroundColor(Color.parseColor(if (focused) "#8B7CFF" else "#27272A"))
-            nav()
-        }
-
-        /** Back and forward are dimmed when there is nowhere to go. */
-        fun nav() {
-            val v = id?.let { views[it] }
-            back.isEnabled = v?.canGoBack() == true; back.alpha = if (back.isEnabled) 1f else 0.35f
-            forward.isEnabled = v?.canGoForward() == true; forward.alpha = if (forward.isEnabled) 1f else 0.35f
-        }
-    }
+    private var popover: View? = null
     private val bridge by lazy { assets.open("bridge.js").bufferedReader().readText() }
     private var pendingPermission: PermissionRequest? = null
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
@@ -156,6 +126,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Back goes back in the Muse page first")
     override fun onBackPressed() {
+        if (popover != null) { closePopover(); return }
         val v = current?.let { views[it] }
         if (v != null && v.canGoBack()) v.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
     }
@@ -272,7 +243,7 @@ class MainActivity : Activity() {
         when (o.optString("kind")) {
             "status" -> { needsLogin[id] = o.optBoolean("needsLogin"); checkCompat(id, o.optJSONObject("compat")); render() }
             "avatar" -> decode(o.optString("img"))?.let {
-                if (!avatars.containsKey(id)) prefs.edit().putString("avatar-$id", o.optString("img")).apply()
+                prefs.edit().putString("avatar-$id", o.optString("img")).apply() // rare: see bridge.js
                 avatars[id] = it
                 updateFaces(id)
             }
@@ -322,12 +293,26 @@ class MainActivity : Activity() {
 
     // ---------- the screen ----------
 
+    private fun color(hex: String) = Color.parseColor(hex)
+
+    private fun rounded(fill: String, radius: Int, stroke: String? = null) = GradientDrawable().apply {
+        setColor(color(fill)); cornerRadius = dp(radius).toFloat()
+        if (stroke != null) setStroke(dp(1), color(stroke))
+    }
+
+    private fun ripple(view: View, borderless: Boolean) {
+        val v = TypedValue()
+        theme.resolveAttribute(if (borderless) android.R.attr.selectableItemBackgroundBorderless else android.R.attr.selectableItemBackground, v, true)
+        if (borderless) view.setBackgroundResource(v.resourceId) else view.foreground = getDrawable(v.resourceId)
+    }
+
     private fun buildUi() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#121214")) }
+        root = FrameLayout(this).apply { setBackgroundColor(color(BG)) }
         root.setOnApplyWindowInsetsListener { view, insets ->
-            val bars = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-            else null
-            if (bars != null) view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                view.setPadding(b.left, b.top, b.right, b.bottom)
+            }
             insets
         }
         stage = FrameLayout(this)
@@ -336,55 +321,42 @@ class MainActivity : Activity() {
             addView(TextView(context).apply { text = "All your Muse accounts, one app"; textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD) })
             addView(TextView(context).apply {
                 text = "Add each account once. MultiMuse keeps every one signed in on its own and running side by side.\n\nIndependent open-source app, not affiliated with Meta."
-                textSize = 14f; setTextColor(Color.parseColor("#A1A1AA")); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(24))
+                textSize = 14f; setTextColor(color(MUTED)); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(24))
             })
             addView(TextView(context).apply {
                 text = "Add your first account"; textSize = 15f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(24), dp(14), dp(24), dp(14))
-                background = GradientDrawable().apply { setColor(Color.parseColor("#8B7CFF")); cornerRadius = dp(12).toFloat() }
+                setPadding(dp(24), dp(14), dp(24), dp(14)); background = rounded(ACCENT, 12)
                 setOnClickListener { addDialog() }
             })
         }
         stage.addView(empty, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        repeat(2) { bars += PaneBar().also { b -> b.view.visibility = View.GONE; stage.addView(b.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(BAR))) } }
-        root.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        // Rail: the accounts, then "+".
-        rail = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
-        // The accounts scroll; the layout and "+" buttons stay at the right edge.
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(rail) }
-        tools = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), 0, dp(8), 0) }
-        val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.parseColor("#121214")) }
-        bottom.addView(scroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bottom.addView(View(this).apply { setBackgroundColor(Color.parseColor("#27272A")) }, LinearLayout.LayoutParams(dp(1), dp(36)))
-        bottom.addView(tools)
-        root.addView(View(this).apply { setBackgroundColor(Color.parseColor("#27272A")) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
-        root.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        repeat(2) { i ->
+            bars += PaneBar(i).also { b -> b.view.visibility = View.GONE; stage.addView(b.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(BAR))) }
+        }
+        root.addView(stage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
-        stage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+        stage.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) place(false) }
     }
 
     /** A round, quiet icon button with the system's touch ripple. */
     private fun iconButton(icon: Int, label: String, size: Int = 40, action: (View) -> Unit) = ImageView(this).apply {
-        setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#A1A1AA"))
+        setImageResource(icon); imageTintList = ColorStateList.valueOf(color(MUTED))
         val pad = dp((size - 22) / 2); setPadding(pad, pad, pad, pad); contentDescription = label
-        val ripple = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
-        setBackgroundResource(ripple.resourceId)
+        ripple(this, true)
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)); setOnClickListener { action(it) }
         if (Build.VERSION.SDK_INT >= 26) tooltipText = label
     }
 
-    /** A round face: the account's live Muse avatar, or its initial on its colour. */
+    /** A round face: the account's Muse avatar, or its initial on its colour (sized to the circle). */
     private fun faceView(a: Account, size: Int): View {
         val box = FrameLayout(this).apply { tag = "face:${a.id}" }
         val img = avatars[a.id]
         val child: View = if (img != null) ImageView(this).apply { setImageBitmap(img); scaleType = ImageView.ScaleType.CENTER_CROP }
         else TextView(this).apply {
-            text = a.name.take(1).uppercase(); gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = size / 2.6f / resources.displayMetrics.scaledDensity * resources.displayMetrics.density
-            setTypeface(typeface, Typeface.BOLD)
+            text = a.name.trim().take(1).uppercase().ifEmpty { "?" }; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.44f); includeFontPadding = false; setTypeface(typeface, Typeface.BOLD)
         }
-        box.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(a.color)) }
+        box.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(a.color)) }
         box.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) } }
         box.clipToOutline = true
         box.addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -393,65 +365,115 @@ class MainActivity : Activity() {
 
     private fun updateFaces(id: String) {
         val img = avatars[id] ?: return
-        (listOf<ViewGroup>(rail) + bars.map { it.face }).forEach { parent ->
-            parent.findViewWithTag<FrameLayout>("face:$id")?.let { box ->
+        bars.forEach { b ->
+            b.face.findViewWithTag<FrameLayout>("face:$id")?.let { box ->
                 val child = box.getChildAt(0)
-                if (child is ImageView) child.setImageBitmap(img) else render()
+                if (child is ImageView) child.setImageBitmap(img) else b.bindFace(true)
             }
         }
     }
 
-    private fun render() {
-        rail.removeAllViews()
-        accounts.forEachIndexed { i, a ->
-            val item = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(6), dp(4), dp(6), dp(2)) }
-            val holder = FrameLayout(this)
-            val on = a.id == current
-            val ring = FrameLayout(this).apply {
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT)
-                    setStroke(dp(2), when { on -> Color.parseColor("#8B7CFF"); stacked && a.id == second -> Color.parseColor("#66FFFFFF"); else -> Color.TRANSPARENT })
-                }
-                addView(faceView(a, dp(40)), FrameLayout.LayoutParams(dp(40), dp(40)))
-            }
-            holder.addView(ring, FrameLayout.LayoutParams(dp(48), dp(48)))
-            unread[a.id]?.takeIf { it > 0 }?.let { n ->
-                holder.addView(TextView(this).apply {
-                    text = if (n > 99) "99+" else "$n"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(5), 0, dp(5), 0)
-                    background = GradientDrawable().apply { setColor(Color.parseColor("#E5484D")); cornerRadius = dp(9).toFloat() }
-                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(18), Gravity.END or Gravity.TOP))
-            }
-            if (needsLogin[a.id] == true) holder.addView(View(this).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#FFBA49")); setStroke(dp(2), Color.parseColor("#121214")) }
-            }, FrameLayout.LayoutParams(dp(13), dp(13), Gravity.END or Gravity.BOTTOM))
-            item.addView(holder)
-            item.addView(TextView(this).apply {
-                text = a.name; textSize = 11f; maxLines = 1; setTextColor(Color.parseColor(if (on) "#F4F4F5" else "#A1A1AA"))
-                maxWidth = dp(64); ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            item.setOnClickListener { select(a.id) }
-            item.setOnLongClickListener { accountMenu(a, i); true }
-            rail.addView(item)
+    /** The bar above one pane: its account (tap: switch or add), the split button, back, forward, reload, ⋯. */
+    private inner class PaneBar(val index: Int) {
+        var id: String? = null
+        val face = FrameLayout(this@MainActivity)
+        val name = TextView(this@MainActivity).apply {
+            setTextColor(color(TEXT)); textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(9), 0, dp(2), 0)
         }
-        tools.removeAllViews()
-        if (accounts.size > 1) tools.addView(iconButton(if (stacked) R.drawable.ic_stacked else R.drawable.ic_single,
-            if (stacked) "Show one account" else "Show two at once", 48) { toggleStacked() })
-        tools.addView(iconButton(R.drawable.ic_plus, "Add account", 48) { addDialog() })
+        val chevron = ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_chevron_down); imageTintList = ColorStateList.valueOf(color(MUTED)) }
+        val badge = TextView(this@MainActivity).apply {
+            textSize = 10.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(6), 0, dp(6), 0)
+            background = rounded(RED, 9); minWidth = dp(18); setTypeface(typeface, Typeface.BOLD)
+        }
+        val chip = View(this@MainActivity).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(AMBER)) }
+            contentDescription = "Not signed in"
+        }
+        val switcher = LinearLayout(this@MainActivity).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(4), dp(8), dp(4))
+            addView(face, LinearLayout.LayoutParams(dp(28), dp(28)))
+            addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { width = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f })
+            addView(chip, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(6) })
+            addView(chevron, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(4) })
+            addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(18)).apply { marginStart = dp(6) })
+            background = rounded(BG, 18); ripple(this, false)
+            setOnClickListener { id?.let { accountPicker(index, this) } }
+            contentDescription = "Switch account"
+        }
+        val split = iconButton(R.drawable.ic_single, "Show two at once") { toggleStacked() }
+        val back = iconButton(R.drawable.ic_back, "Back") { id?.let { views[it]?.takeIf { v -> v.canGoBack() }?.goBack() } }
+        val forward = iconButton(R.drawable.ic_forward, "Forward") { id?.let { views[it]?.takeIf { v -> v.canGoForward() }?.goForward() } }
+        val reload = iconButton(R.drawable.ic_reload, "Reload") { id?.let { views[it]?.reload() } }
+        val more = iconButton(R.drawable.ic_more, "More") { v -> id?.let { paneMenu(it, v) } }
+        val line = View(this@MainActivity)
+        val view = FrameLayout(this@MainActivity).apply {
+            setBackgroundColor(color(BG))
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(2), 0) }
+            // The account takes what the buttons leave; a long name is cut with "…".
+            row.addView(FrameLayout(context).apply { addView(switcher, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL)) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            listOf(split, back, forward, reload, more).forEach { row.addView(it) }
+            addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(line, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1), Gravity.BOTTOM))
+        }
+        private var faceOf: String? = null
 
+        fun bindFace(force: Boolean = false) {
+            val a = accounts.find { it.id == id } ?: return
+            if (!force && faceOf == a.id + a.color + a.name.take(1) + avatars.containsKey(a.id)) return
+            faceOf = a.id + a.color + a.name.take(1) + avatars.containsKey(a.id)
+            face.removeAllViews()
+            face.addView(faceView(a, dp(28)), FrameLayout.LayoutParams(dp(28), dp(28)))
+        }
+
+        fun bind(account: Account, focused: Boolean) {
+            id = account.id
+            bindFace()
+            name.text = account.name
+            chip.visibility = if (needsLogin[account.id] == true) View.VISIBLE else View.GONE
+            // Replies waiting in accounts that are not on screen, on the top bar.
+            val waiting = if (index == 0) accounts.filter { it.id !in visibleIds() }.sumOf { unread[it.id] ?: 0 } else 0
+            badge.text = if (waiting > 99) "99+" else "$waiting"
+            badge.visibility = if (waiting > 0) View.VISIBLE else View.GONE
+            split.visibility = if (index == 0 && accounts.size > 1) View.VISIBLE else View.GONE
+            split.setImageResource(if (stacked) R.drawable.ic_stacked else R.drawable.ic_single)
+            split.contentDescription = if (stacked) "Show one account" else "Show two at once"
+            if (Build.VERSION.SDK_INT >= 26) split.tooltipText = split.contentDescription
+            split.imageTintList = ColorStateList.valueOf(color(if (stacked) TEXT else MUTED))
+            line.setBackgroundColor(color(if (focused) ACCENT else LINE))
+            nav()
+        }
+
+        /** Back and forward are dimmed when there is nowhere to go. */
+        fun nav() {
+            val v = id?.let { views[it] }
+            back.isEnabled = v?.canGoBack() == true; back.alpha = if (back.isEnabled) 1f else 0.35f
+            forward.isEnabled = v?.canGoForward() == true; forward.alpha = if (forward.isEnabled) 1f else 0.35f
+        }
+    }
+
+    private fun render() {
         val shown = visibleIds().mapNotNull { id -> accounts.find { it.id == id } }
         bars.forEachIndexed { i, b ->
             val acc = shown.getOrNull(i)
             if (acc == null) { b.view.visibility = View.GONE; b.id = null } else { b.bind(acc, stacked && acc.id == current); b.view.visibility = View.VISIBLE }
         }
         empty.visibility = if (accounts.isEmpty()) View.VISIBLE else View.GONE
-        place()
+        place(false)
     }
 
-    /** Lays out the account on screen (or two, stacked); the others stay alive behind, invisible. */
-    private fun place() {
+    /**
+     * Lays out the account on screen (or two, one above the other), each under its bar; the others stay alive
+     * behind, invisible. `animate`: the panes glide to their new size and the newcomer fades in.
+     */
+    private fun place(animate: Boolean) {
         val h = stage.height
         if (h == 0) return
+        if (animate) TransitionManager.beginDelayedTransition(stage, TransitionSet().apply {
+            addTransition(ChangeBounds()); addTransition(Fade())
+            ordering = TransitionSet.ORDERING_TOGETHER; duration = 260; interpolator = EASE
+        })
         val shown = visibleIds().filter { views.containsKey(it) }
         val paneH = if (shown.size == 2) h / 2 else h
         views.forEach { (id, v) ->
@@ -470,46 +492,127 @@ class MainActivity : Activity() {
         }
         bars.forEachIndexed { i, b ->
             val lp = b.view.layoutParams as FrameLayout.LayoutParams
-            lp.topMargin = i * paneH
-            b.view.layoutParams = lp
+            if (lp.topMargin != i * paneH) { lp.topMargin = i * paneH; b.view.layoutParams = lp }
             b.view.bringToFront()
         }
+    }
+
+    // ---------- menus: one look, a soft open and close ----------
+
+    /** Opens a card under `anchor` (its start edge, or its end edge with `alignEnd`); a tap outside closes it. */
+    private fun showPopover(anchor: View, alignEnd: Boolean, fill: (LinearLayout) -> Unit) {
+        closePopover(false)
+        val scrim = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#66000000")); alpha = 0f; setOnClickListener { closePopover() } }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+        fill(list)
+        val card = ScrollView(this).apply {
+            background = rounded(CARD, 16, LINE); elevation = dp(12).toFloat(); clipToOutline = true; isVerticalScrollBarEnabled = false
+            addView(list)
+        }
+        val at = IntArray(2).also { anchor.getLocationInWindow(it) }
+        val base = IntArray(2).also { root.getLocationInWindow(it) }
+        val width = dp(264).coerceAtMost(root.width - dp(16))
+        val maxH = (root.height * 0.62).toInt()
+        list.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        val lp = FrameLayout.LayoutParams(width, list.measuredHeight.coerceAtMost(maxH)).apply {
+            topMargin = at[1] - base[1] + anchor.height + dp(4) - root.paddingTop
+            leftMargin = if (alignEnd) (at[0] - base[0] + anchor.width - width).coerceAtLeast(dp(8)) else (at[0] - base[0]).coerceAtLeast(dp(8))
+            leftMargin = leftMargin.coerceAtMost(root.width - root.paddingLeft - root.paddingRight - width - dp(8))
+        }
+        scrim.addView(card, lp)
+        root.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        popover = scrim
+        card.pivotX = if (alignEnd) width.toFloat() else 0f; card.pivotY = 0f
+        card.alpha = 0f; card.scaleX = 0.94f; card.scaleY = 0.94f; card.translationY = -dp(6).toFloat()
+        scrim.animate().alpha(1f).setDuration(160).setInterpolator(EASE).start()
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(200).setInterpolator(EASE).withLayer().start()
+    }
+
+    private fun closePopover(animate: Boolean = true) {
+        val p = popover ?: return
+        popover = null
+        if (!animate) { root.removeView(p); return }
+        p.animate().alpha(0f).setDuration(130).setInterpolator(EASE).withEndAction { root.removeView(p) }.start()
+    }
+
+    /** One row of a menu: an optional leading view, the text, an optional trailing view. */
+    private fun menuRow(list: LinearLayout, text: String, lead: View? = null, trail: View? = null, muted: Boolean = false,
+                        onLong: (() -> Unit)? = null, onClick: (() -> Unit)?) {
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), 0, dp(14), 0); minimumHeight = dp(if (lead != null) 52 else 44)
+            if (lead != null) addView(lead)
+            addView(TextView(context).apply {
+                this.text = text; textSize = 15f; setTextColor(color(if (muted) MUTED else TEXT)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setPadding(if (lead != null) dp(12) else 0, 0, dp(8), 0)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (trail != null) addView(trail)
+            if (onClick != null) { ripple(this, false); setOnClickListener { closePopover(); onClick() } }
+            if (onLong != null) setOnLongClickListener { closePopover(); onLong(); true }
+        }
+        list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun menuLine(list: LinearLayout) =
+        list.addView(View(this).apply { setBackgroundColor(color(LINE)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(0, dp(6), 0, dp(6)) })
+
+    /** The accounts, to show in pane `index`, and "Add account". Long-press an account for its own menu. */
+    private fun accountPicker(index: Int, anchor: View) {
+        val here = visibleIds().getOrNull(index)
+        showPopover(anchor, false) { list ->
+            accounts.forEachIndexed { i, a ->
+                val face = FrameLayout(this).apply { addView(faceView(a, dp(32)), FrameLayout.LayoutParams(dp(32), dp(32))) }
+                face.layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+                val trail = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    if (needsLogin[a.id] == true) addView(TextView(context).apply { text = "Sign in"; textSize = 12f; setTextColor(color(AMBER)); setPadding(dp(6), 0, dp(6), 0) })
+                    unread[a.id]?.takeIf { it > 0 }?.let { n ->
+                        addView(TextView(context).apply {
+                            text = if (n > 99) "99+" else "$n"; textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                            setPadding(dp(6), 0, dp(6), 0); minWidth = dp(20); background = rounded(RED, 10)
+                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(20)))
+                    }
+                    if (a.id == here) addView(ImageView(context).apply { setImageResource(R.drawable.ic_check); imageTintList = ColorStateList.valueOf(color(ACCENT)) },
+                        LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(6) })
+                }
+                menuRow(list, a.name, face, trail, onLong = { accountMenu(a, i) }) { showIn(index, a.id) }
+            }
+            menuLine(list)
+            val plus = ImageView(this).apply {
+                setImageResource(R.drawable.ic_plus); imageTintList = ColorStateList.valueOf(color(MUTED)); setPadding(dp(5), dp(5), dp(5), dp(5))
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(1), color(LINE)) }
+                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+            }
+            menuRow(list, "Add account", plus) { addDialog() }
+        }
+    }
+
+    /** Puts account `id` in pane `index`; if it is already in the other pane, the two swap. */
+    private fun showIn(index: Int, id: String) {
+        if (index == 0) {
+            if (stacked && id == second) second = current
+            current = id
+        } else {
+            if (id == current) current = second
+            second = id
+        }
+        clearVisible(); save(); render(); place(true)
     }
 
     /** The ⋯ menu of a pane: Muse home, one or two at once, and the account itself. */
     private fun paneMenu(id: String, anchor: View) {
         val a = accounts.find { it.id == id } ?: return
-        val menu = android.widget.PopupMenu(this, anchor)
-        menu.menu.add(0, 1, 0, "Muse home")
-        if (accounts.size > 1) menu.menu.add(0, 2, 1, if (stacked) "Show only ${a.name}" else "Show two at once")
-        if (stacked && accounts.size > 2) menu.menu.add(0, 3, 2, "Show another account here")
-        menu.menu.add(1, 4, 3, "Rename")
-        menu.menu.add(1, 5, 4, "Change colour")
-        menu.menu.add(1, 6, 5, "Remove…")
-        menu.menu.add(2, 7, 6, "MultiMuse ${packageManager.getPackageInfo(packageName, 0).versionName}").isEnabled = false
-        menu.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> views[id]?.loadUrl("https://muse.ai/")
-                2 -> { current = id; toggleStacked() }
-                3 -> swapDialog(id)
-                4 -> addDialog(a)
-                5 -> { a.color = palette[(palette.indexOf(a.color) + 1).mod(palette.size)]; save(); render() }
-                6 -> confirmRemove(a)
-            }
-            true
+        val i = accounts.indexOf(a)
+        showPopover(anchor, true) { list ->
+            menuRow(list, "Muse home") { views[id]?.loadUrl("https://muse.ai/") }
+            if (accounts.size > 1) menuRow(list, if (stacked) "Show only ${a.name}" else "Show two at once") { current = id; toggleStacked() }
+            menuLine(list)
+            menuRow(list, "Rename") { addDialog(a) }
+            menuRow(list, "Change colour") { a.color = palette[(palette.indexOf(a.color) + 1).mod(palette.size)]; save(); render(); bars.forEach { it.bindFace(true) } }
+            menuRow(list, "Remove…") { confirmRemove(a) }
+            menuLine(list)
+            menuRow(list, "MultiMuse ${packageManager.getPackageInfo(packageName, 0).versionName}", muted = true, onClick = null)
+            i.hashCode()
         }
-        menu.show()
-    }
-
-    /** Two at once: pick which account fills this pane. */
-    private fun swapDialog(id: String) {
-        val others = accounts.filter { it.id !in visibleIds() }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Show here")
-            .setItems(others.map { it.name }.toTypedArray()) { _, which ->
-                val pick = others[which].id
-                if (id == current) current = pick else second = pick
-                clearVisible(); save(); render()
-            }.show()
     }
 
     private fun confirmRemove(a: Account) {
@@ -534,30 +637,33 @@ class MainActivity : Activity() {
         clearVisible()
         save()
         render()
+        place(true)
     }
 
     private fun addDialog(edit: Account? = null) {
-        val input = EditText(this).apply { hint = "Work, Personal, Research…"; setText(edit?.name ?: ""); setSingleLine() }
+        val input = EditText(this).apply {
+            hint = "Work, Personal, Research…"; setText(edit?.name ?: ""); setSingleLine(); filters = arrayOf(InputFilter.LengthFilter(40))
+        }
         val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(if (edit == null) "Add a Muse account" else "Rename account").setView(box)
             .setPositiveButton(if (edit == null) "Add" else "Save") { _, _ ->
                 val name = input.text.toString().trim().ifEmpty { return@setPositiveButton }
-                if (edit != null) { edit.name = name } else {
+                if (edit != null) { edit.name = name; bars.forEach { it.bindFace(true) } } else {
                     val a = Account(UUID.randomUUID().toString().take(8), name, palette[accounts.size % palette.size], UUID.randomUUID().toString())
                     accounts += a
                     openView(a)
+                    if (stacked) second = current
                     current = a.id
                 }
-                save(); render()
+                save(); render(); place(edit == null)
             }.setNegativeButton("Cancel", null).show()
     }
 
     private fun accountMenu(a: Account, index: Int) {
-        val colors = palette
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(a.name).setItems(arrayOf("Rename", "Change colour", "Reload", "Remove")) { _, which ->
             when (which) {
                 0 -> addDialog(a)
-                1 -> { a.color = colors[(colors.indexOf(a.color) + 1).mod(colors.size)]; save(); render() }
+                1 -> { a.color = palette[(palette.indexOf(a.color) + 1).mod(palette.size)]; save(); render(); bars.forEach { it.bindFace(true) } }
                 2 -> views[a.id]?.reload()
                 3 -> confirmRemove(a)
             }
@@ -573,9 +679,10 @@ class MainActivity : Activity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             stage.post { try { ProfileStore.getInstance().deleteProfile(a.profile) } catch (e: Exception) { } }
         }
-        if (current == a.id) current = accounts.firstOrNull()?.id
-        if (second == a.id) second = null
+        if (current == a.id) current = accounts.firstOrNull { it.id != second }?.id ?: accounts.firstOrNull()?.id
+        if (second == a.id || second == current) second = null
         if (accounts.size < 2) stacked = false
+        if (stacked && second == null) second = accounts.firstOrNull { it.id != current }?.id
         save(); render()
     }
 }
