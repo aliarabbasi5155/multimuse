@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pane"
+description = "Enables the pane command without any pre-configured scope."
+commands.allow = ["pane"]
+
+[[permission]]
+identifier = "deny-pane"
+description = "Denies the pane command without any pre-configured scope."
+commands.deny = ["pane"]

@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "ui",
-  "description": "Our own pages (the rail and the bar): every MultiMuse command.",
+  "description": "Our own page (the shell: rail, bars, dividers, screens): every MultiMuse command.",
   "windows": ["main"],
-  "webviews": ["rail", "bar-0", "bar-1", "bar-2", "bar-3"],
+  "webviews": ["shell"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
@@ -12,7 +12,9 @@
     "allow-nav",
     "allow-overlay",
     "allow-layout-mode",
-    "allow-focus-pane",
+    "allow-pane",
+    "allow-resize-panes",
+    "allow-test-notification",
     "allow-add",
     "allow-update",
     "allow-remove",

@@ -93,7 +93,7 @@ pub fn start(app: AppHandle) {
                     navigate(&app, id, "home");
                     json!({ "ok": true })
                 }
-                _ => json!({ "error": "unknown route; use GET /state, POST /eval/<id>, /select/<id>, /home/<id>, /layout/<single|columns|rows|three|grid>, /screen/<add|settings|edit:id>" }),
+                _ => json!({ "error": "unknown route; use GET /state, POST /eval/<id>, /select/<id>, /home/<id>, /layout/<single|columns|grid>, /screen/<add|settings|edit:id>" }),
             };
             let header = tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap();
             let _ = req.respond(tiny_http::Response::from_string(out.to_string()).with_header(header));

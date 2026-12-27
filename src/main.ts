@@ -1,14 +1,22 @@
-// The account rail on the left. When a screen is open (welcome, add, edit, settings) this page covers the window.
+// Our page, the shell: it fills the window under the accounts' Muse pages. It draws the account rail on the left,
+// the bar above each pane, the dividers between panes (drag them to resize), and the full-window screens
+// (welcome, add, edit, settings). Anything that must float over a Muse page is a native menu: our page lies under
+// those pages, so its own pop-ups would be hidden.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Menu } from "@tauri-apps/api/menu";
-import { Account, ICONS, LOGO, PALETTE, Settings, State, colorOf, esc, face, getState, updateFace } from "./shared";
+import { Account, Geometry, ICONS, LOGO, PALETTE, Settings, State, colorOf, esc, face, getState, updateFace } from "./shared";
 
 const root = document.getElementById("app")!;
 let state: State;
 /** The open screen: null (just the rail), "welcome", "add", "settings" or "edit:<id>". */
 let screen: string | null = null;
 let dragging: string | null = null;
+/** A divider being dragged: the stage is then only moved, never re-drawn (that would end the drag). */
+let resizing = false;
+const isMac = () => state?.platform === "macos";
+const MOD = () => (isMac() ? "⌘" : "Ctrl+");
+const LAYOUT_ICON: Record<string, string> = { single: ICONS.single, columns: ICONS.columns, grid: ICONS.grid };
 
 async function refresh() {
   state = await getState();
@@ -31,7 +39,8 @@ function railItem(a: Account, i: number): string {
   const signedOut = state.status[a.id]?.needsLogin;
   const tip = [a.name, signedOut ? "Not signed in" : "", i < 9 ? `⌘${i + 1}` : ""].filter(Boolean).join("\n");
   const shown = state.panes.ids.includes(a.id) && state.panes.ids.length > 1;
-  return `<button class="acct ${a.id === state.current ? "on" : ""} ${shown ? "shown" : ""}" draggable="true" data-id="${esc(a.id)}" title="${esc(tip)}">
+  const tipMore = state.accounts.length > 1 && !shown ? `\n${MOD()}click: show beside the others` : "";
+  return `<button class="acct ${a.id === state.current ? "on" : ""} ${shown ? "shown" : ""}" draggable="true" data-id="${esc(a.id)}" title="${esc(tip + tipMore)}">
       <span class="avatar" style="--c:${esc(colorOf(a, i))}">${face(a, i, state.avatars)}
         ${unread ? `<span class="badge">${unread > 99 ? "99+" : unread}</span>` : ""}
         ${signedOut ? `<span class="signed-out"></span>` : ""}
@@ -45,43 +54,69 @@ function renderRail(): string {
       <div class="rail-top" data-tauri-drag-region></div>
       <nav class="accounts">${state.accounts.map(railItem).join("")}</nav>
       <div class="rail-tools">
-        ${state.accounts.length > 1 ? `<button class="tool" id="layout" title="Layout: one account, side by side, stacked…">${ICONS.layout}</button>` : ""}
+        ${state.accounts.length > 1 ? `<button class="tool" id="layout" title="Layout: one account, side by side, grid">${LAYOUT_ICON[state.panes.mode] ?? ICONS.columns}</button>` : ""}
         <button class="tool" id="add" title="Add account (⌘N)">${ICONS.plus}</button>
         <button class="tool" id="settings" title="Settings (⌘,)">${ICONS.gear}</button>
       </div>
     </div>`;
 }
 
-async function accountMenu(id: string) {
-  const menu = await Menu.new({
-    items: [
-      { id: "edit", text: "Edit…", action: () => openScreen(`edit:${id}`) },
-      { id: "reload", text: "Reload", action: () => invoke("select", { id }).then(() => invoke("nav", { action: "reload" })) },
-      { id: "home", text: "Muse home", action: () => invoke("select", { id }).then(() => invoke("nav", { action: "home" })) },
-    ],
-  });
+const SEP = { item: "Separator" as const };
+
+/** What you can do with one account on screen, or with one in the rail. */
+function paneItems(id: string) {
+  const onScreen = state.panes.ids.includes(id);
+  const split = state.panes.ids.length > 1;
+  const many = state.accounts.length > 1;
+  const others = state.accounts.filter((a) => !state.panes.ids.includes(a.id));
+  return [
+    { text: "Muse home", action: () => invoke("nav", { action: "home", id }) },
+    { text: "Reload", action: () => invoke("nav", { action: "reload", id }) },
+    SEP,
+    ...(many && !onScreen ? [{ text: "Show beside the others", action: () => invoke("pane", { id, action: "add" }) }] : []),
+    ...(onScreen && others.length && !split
+      ? [{ text: "Show beside", items: others.map((o) => ({ text: o.name, action: () => invoke("pane", { id: o.id, action: "add" }) })) }]
+      : []),
+    ...(onScreen && others.length && split
+      ? [{ text: "Add to the screen", items: others.map((o) => ({ text: o.name, action: () => invoke("pane", { id: o.id, action: "add" }) })) }]
+      : []),
+    ...(split && onScreen
+      ? [
+          { text: "Show only this account", action: () => invoke("pane", { id, action: "only" }) },
+          { text: "Remove from the screen", action: () => invoke("pane", { id, action: "remove" }) },
+        ]
+      : []),
+    ...(many ? [SEP] : []),
+    { text: "Edit account…", action: () => openScreen(`edit:${id}`) },
+  ];
+}
+
+async function popup(items: ReturnType<typeof paneItems>) {
+  const menu = await Menu.new({ items });
   await menu.popup();
 }
 
 async function layoutMenu() {
-  const menu = await Menu.new({
-    items: state.layouts.map((l, i) => ({
-      id: l.id,
-      text: `${l.id === state.panes.mode ? "✓ " : "   "}${l.name}`,
+  await popup(
+    state.layouts.map((l, i) => ({
+      text: l.name,
+      checked: l.id === state.panes.mode,
       accelerator: `CmdOrCtrl+Alt+${i + 1}`,
       action: () => invoke("layout_mode", { mode: l.id }),
     })),
-  });
-  await menu.popup();
+  );
 }
 
 function wireRail() {
   root.querySelectorAll<HTMLButtonElement>(".acct").forEach((b) => {
     const id = b.dataset.id!;
-    b.addEventListener("click", () => invoke("select", { id }));
+    b.addEventListener("click", (e) => {
+      if ((isMac() ? e.metaKey : e.ctrlKey) && state.accounts.length > 1) invoke("pane", { id, action: "add" });
+      else invoke("select", { id });
+    });
     b.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      accountMenu(id);
+      popup(paneItems(id));
     });
     b.addEventListener("dragstart", (e) => {
       dragging = id;
@@ -191,14 +226,24 @@ function settingsScreen(): string {
     [`${mod}R`, "Reload"],
     [`${mod}[ / ${mod}]`, "Back / forward"],
     [`${mod}Shift+H`, "Muse home"],
-    [`${mod}${state.platform === "macos" ? "⌥" : "Alt+"}1 … 5`, "Layout: one, side by side, stacked, three, grid"],
+    [`${mod}${state.platform === "macos" ? "⌥" : "Alt+"}1 … 3`, "Layout: one account, side by side, grid"],
+    [`${mod}click an account`, "Show it beside the others"],
+    ["Drag a divider", "Resize the panes (double-click: equal sizes)"],
   ];
+  const where = state.platform === "macos"
+    ? "System Settings → Notifications → MultiMuse"
+    : state.platform === "windows" ? "Settings → System → Notifications" : "your desktop's notification settings";
   return shell(
     "Settings",
     `<section>
       <h2>Notifications</h2>
       ${toggle("notifications", s.notifications, "Notify me about replies", "When a Muse answers in an account you aren't looking at.")}
       ${toggle("notification_preview", s.notification_preview, "Show the reply's first words", "Off: the notification only says “New reply”.")}
+      <div class="row-action">
+        <div><b>Try it</b><span>Nothing shows up? Allow MultiMuse in ${esc(where)}.</span></div>
+        <button class="ghost" id="test-notification">Send a test notification</button>
+      </div>
+      <p class="hint-line" id="test-result"></p>
     </section>
     <section>
       <h2>Keyboard</h2>
@@ -255,6 +300,15 @@ function wireScreen() {
     screen = null;
     await refresh();
   });
+  root.querySelector("#test-notification")?.addEventListener("click", async () => {
+    const out = root.querySelector("#test-result")!;
+    try {
+      await invoke("test_notification");
+      out.textContent = "Sent. It should appear in a second or two.";
+    } catch (err) {
+      out.textContent = `It could not be sent: ${err}`;
+    }
+  });
   root.querySelectorAll<HTMLInputElement>("[data-setting]").forEach((input) =>
     input.addEventListener("change", async () => {
       const value = { ...state.settings, [input.dataset.setting!]: input.checked };
@@ -262,6 +316,165 @@ function wireScreen() {
       state.settings = value;
     }),
   );
+}
+
+// ---------- the panes: a bar above each, dividers between them ----------
+
+function bar(p: Geometry["panes"][number]): string {
+  const i = state.accounts.findIndex((a) => a.id === p.id);
+  const a = state.accounts[i];
+  if (!a) return "";
+  const st = state.status[a.id] ?? {};
+  const split = state.geometry.panes.length > 1;
+  const focused = split && state.current === a.id;
+  const m = MOD();
+  const btn = (nav: string, icon: string, title: string, off = false) =>
+    `<button class="nb" data-nav="${nav}" title="${title}" ${off ? "disabled" : ""}>${icon}</button>`;
+  return `<div class="pbar ${split ? "split" : ""} ${focused ? "focused" : ""}" data-pane="${esc(a.id)}" data-tauri-drag-region>
+      <span class="mini" style="--c:${esc(colorOf(a, i))}">${face(a, i, state.avatars)}</span>
+      <b data-tauri-drag-region>${esc(a.name)}</b>
+      ${st.needsLogin ? `<span class="chip">Not signed in</span>` : ""}
+      <span class="spacer" data-tauri-drag-region></span>
+      <div class="controls">
+        <div class="group">
+          ${btn("back", ICONS.back, `Back (${m}[)`, st.back === false)}
+          ${btn("forward", ICONS.forward, `Forward (${m}])`, st.forward === false)}
+        </div>
+        ${btn("reload", ICONS.reload, `Reload (${m}R)`)}
+        <button class="nb" data-more title="More">${ICONS.more}</button>
+      </div>
+    </div>`;
+}
+
+const structure = (g: Geometry) => JSON.stringify([g.panes.map((p) => p.id), g.dividers.map((d) => d.axis + d.index)]);
+let drawn = "";
+
+/** Draws the bars and dividers for the current state and geometry. */
+function renderStage() {
+  const stage = root.querySelector<HTMLElement>("#stage");
+  if (!stage || !state) return;
+  const g = state.geometry;
+  stage.innerHTML =
+    g.panes.map(bar).join("") +
+    g.dividers.map((d, k) => `<div class="divider ${d.axis}" data-k="${k}" title="Drag to resize · double-click: equal sizes"><i></i></div>`).join("");
+  drawn = structure(g);
+  place();
+  wireStage(stage);
+}
+
+/** Moves the bars and dividers to where the geometry says (cheap: no re-drawing). */
+function place() {
+  const g = state.geometry;
+  const at = (el: HTMLElement, r: { x: number; y: number; w: number; h: number }) => {
+    el.style.transform = `translate(${r.x}px, ${r.y}px)`;
+    el.style.width = `${r.w}px`;
+    el.style.height = `${r.h}px`;
+  };
+  root.querySelectorAll<HTMLElement>(".pbar").forEach((el) => {
+    const p = g.panes.find((x) => x.id === el.dataset.pane);
+    if (p) at(el, { ...p, h: g.bar });
+  });
+  root.querySelectorAll<HTMLElement>(".divider").forEach((el) => {
+    const d = g.dividers[Number(el.dataset.k)];
+    if (d) at(el, d);
+  });
+}
+
+function wireStage(stage: HTMLElement) {
+  stage.querySelectorAll<HTMLElement>(".pbar").forEach((el) => {
+    const id = el.dataset.pane!;
+    el.addEventListener("mousedown", () => {
+      if (state.geometry.panes.length > 1 && state.current !== id) invoke("select", { id });
+    });
+    el.querySelectorAll<HTMLButtonElement>("[data-nav]").forEach((b) =>
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (b.dataset.nav === "reload") {
+          b.classList.remove("spin");
+          void b.offsetWidth;
+          b.classList.add("spin");
+        }
+        invoke("nav", { action: b.dataset.nav, id });
+      }),
+    );
+    el.querySelector("[data-more]")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      popup(paneItems(id));
+    });
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      popup(paneItems(id));
+    });
+  });
+  stage.querySelectorAll<HTMLElement>(".divider").forEach((el) => {
+    el.addEventListener("pointerdown", (e) => startResize(el, e));
+    el.addEventListener("dblclick", () => {
+      const d = state.geometry.dividers[Number(el.dataset.k)];
+      if (d) invoke("resize_panes", { axis: d.axis, sizes: [], done: true });
+    });
+  });
+}
+
+/** Dragging a divider: the two tracks beside it share their space anew; each keeps at least a usable size. */
+function startResize(el: HTMLElement, e: PointerEvent) {
+  const g = state.geometry;
+  const d = g.dividers[Number(el.dataset.k)];
+  if (!d || e.button !== 0) return;
+  e.preventDefault();
+  try {
+    el.setPointerCapture(e.pointerId);
+  } catch {
+    /* no capture: the drag still works while the pointer stays on the divider */
+  }
+  el.classList.add("active");
+  resizing = true;
+  const cols = d.axis === "cols";
+  const sizes = [...(cols ? g.cols : g.rows)];
+  const i = d.index;
+  const start = cols ? g.area.x : g.area.y;
+  const room = (cols ? g.area.w : g.area.h) - g.gap * (sizes.length - 1);
+  const before = sizes.slice(0, i).reduce((a, b) => a + b, 0);
+  const pair = sizes[i] + sizes[i + 1];
+  const min = Math.min((cols ? 260 : 180) / room, pair / 2);
+  let pending: number[] | null = null;
+  let busy = false;
+  // One resize at a time on its way to the app (the newest sizes win); the last one, sent after the others
+  // have arrived, is saved.
+  const push = (done = false) => {
+    if (done) {
+      if (busy) return void setTimeout(() => push(true), 16);
+      pending = null;
+      invoke("resize_panes", { axis: d.axis, sizes, done: true });
+      return;
+    }
+    if (busy || !pending) return;
+    busy = true;
+    const s = pending;
+    pending = null;
+    invoke("resize_panes", { axis: d.axis, sizes: s, done: false }).finally(() => {
+      busy = false;
+      push();
+    });
+  };
+  const move = (ev: PointerEvent) => {
+    const at = cols ? ev.clientX : ev.clientY;
+    const f = Math.max(min, Math.min(pair - min, (at - start - i * g.gap - g.gap / 2) / room - before));
+    sizes[i] = f;
+    sizes[i + 1] = pair - f;
+    pending = [...sizes];
+    push();
+  };
+  const up = () => {
+    el.removeEventListener("pointermove", move);
+    el.removeEventListener("pointerup", up);
+    el.removeEventListener("pointercancel", up);
+    el.classList.remove("active");
+    resizing = false;
+    push(true);
+  };
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
 }
 
 /** Draws the rail, and the open screen only when `withScreen` (so typing in a form is never wiped). */
@@ -276,12 +489,13 @@ function render(withScreen = true) {
       const a = state.accounts.find((x) => x.id === screen!.slice(5));
       body = a ? accountForm(a) : "";
     }
-    root.innerHTML = `<div class="with-screen"><div id="rail-slot"></div>${body}</div>`;
+    root.innerHTML = `<div class="with-screen"><div id="rail-slot"></div>${body}</div><div id="stage"></div>`;
     if (body) wireScreen();
   }
   const slot = root.querySelector<HTMLElement>("#rail-slot")!;
   slot.innerHTML = state.accounts.length || !screen ? renderRail() : "";
   wireRail();
+  if (!resizing) renderStage();
 }
 
 window.addEventListener("keydown", (e) => {
@@ -293,6 +507,12 @@ listen("changed", async () => {
   if (!state.accounts.length) screen = "welcome";
   else if (!state.overlay) screen = null;
   render(false);
+});
+listen<Geometry>("geometry", (e) => {
+  if (!state) return;
+  state.geometry = e.payload;
+  if (resizing || structure(e.payload) === drawn) place();
+  else renderStage();
 });
 listen<{ account: string; img: string }>("avatar", (e) => {
   if (state) state.avatars[e.payload.account] = e.payload.img;
