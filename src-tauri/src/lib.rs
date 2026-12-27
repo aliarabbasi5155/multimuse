@@ -5,6 +5,7 @@
 
 mod accounts;
 mod control;
+mod notify;
 mod settings;
 
 use std::fs;
@@ -114,7 +115,7 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
-fn show_main(app: &AppHandle) {
+pub(crate) fn show_main(app: &AppHandle) {
     let w = main_window(app);
     let _ = w.unminimize();
     let _ = w.show();
@@ -160,6 +161,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {}
     });
+    notify::init(app);
     control::start(app.clone());
     heartbeat(app.clone());
     Ok(())

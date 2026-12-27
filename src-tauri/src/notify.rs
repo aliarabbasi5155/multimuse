@@ -1,0 +1,142 @@
+//! System notifications. On macOS through Apple's UserNotifications framework (the notification plugin's older
+//! mechanism is dropped silently by current macOS): MultiMuse asks for permission once, shows its notifications
+//! also while it is the app in front, and clicking one shows the account it is about. Elsewhere: the plugin.
+
+#[cfg(not(target_os = "macos"))]
+use tauri::AppHandle;
+
+#[cfg(not(target_os = "macos"))]
+pub fn init(_app: &AppHandle) {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn show(app: &AppHandle, _account: Option<&str>, title: &str, body: &str) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+pub use mac::{init, show};
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use block2::RcBlock;
+    use objc2::rc::Retained;
+    use objc2::runtime::{Bool, NSObject, ProtocolObject};
+    use objc2::{define_class, msg_send, AllocAnyThread};
+    use objc2_foundation::{NSError, NSObjectProtocol, NSString};
+    use objc2_user_notifications::{
+        UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
+        UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse, UNNotificationSettings,
+        UNNotificationSound, UNUserNotificationCenter, UNUserNotificationCenterDelegate,
+    };
+    use std::ptr::NonNull;
+    use std::sync::{mpsc, OnceLock};
+    use std::time::Duration;
+    use tauri::AppHandle;
+
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[thread_kind = AllocAnyThread]
+        #[name = "MultiMuseNotificationDelegate"]
+        struct Delegate;
+
+        unsafe impl NSObjectProtocol for Delegate {}
+
+        unsafe impl UNUserNotificationCenterDelegate for Delegate {
+            /// Show it even while MultiMuse is the app in front (macOS hides it otherwise).
+            #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
+            fn will_present(
+                &self,
+                _center: &UNUserNotificationCenter,
+                _notification: &UNNotification,
+                handler: &block2::DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
+            ) {
+                handler.call((UNNotificationPresentationOptions::Banner
+                    | UNNotificationPresentationOptions::List
+                    | UNNotificationPresentationOptions::Sound,));
+            }
+
+            /// Clicked: bring the window and show the account the notification is about.
+            #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
+            fn did_receive(
+                &self,
+                _center: &UNUserNotificationCenter,
+                response: &UNNotificationResponse,
+                handler: &block2::DynBlock<dyn Fn()>,
+            ) {
+                let id = response.notification().request().identifier().to_string();
+                if let Some(app) = APP.get() {
+                    let app = app.clone();
+                    let _ = app.clone().run_on_main_thread(move || {
+                        crate::show_main(&app);
+                        if let Some(account) = id.strip_prefix("reply:") {
+                            crate::accounts::select_account(&app, account);
+                        }
+                    });
+                }
+                handler.call(());
+            }
+        }
+    );
+
+    fn center() -> Retained<UNUserNotificationCenter> {
+        UNUserNotificationCenter::currentNotificationCenter()
+    }
+
+    /// Sets the delegate and asks macOS for permission (it asks you only the first time).
+    pub fn init(app: &AppHandle) {
+        let _ = APP.set(app.clone());
+        let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(), init] };
+        center().setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+        // The center keeps only a weak reference: the delegate lives as long as the app.
+        std::mem::forget(delegate);
+        let done = RcBlock::new(|_granted: Bool, _err: *mut NSError| {});
+        center().requestAuthorizationWithOptions_completionHandler(
+            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge,
+            &done,
+        );
+    }
+
+    fn status() -> Option<UNAuthorizationStatus> {
+        let (tx, rx) = mpsc::channel();
+        let block = RcBlock::new(move |s: NonNull<UNNotificationSettings>| {
+            let _ = tx.send(unsafe { s.as_ref() }.authorizationStatus());
+        });
+        center().getNotificationSettingsWithCompletionHandler(&block);
+        rx.recv_timeout(Duration::from_secs(3)).ok()
+    }
+
+    /// Shows a notification. `account`: the account it is about (clicking it shows that account); a newer one for
+    /// the same account replaces the older. An error says what to change when macOS won't show it.
+    pub fn show(_app: &AppHandle, account: Option<&str>, title: &str, body: &str) -> Result<(), String> {
+        match status() {
+            Some(UNAuthorizationStatus::Denied) => {
+                return Err("macOS has notifications off for MultiMuse: turn them on in System Settings → Notifications → MultiMuse.".into())
+            }
+            Some(UNAuthorizationStatus::NotDetermined) => {
+                return Err("macOS hasn't asked yet: restart MultiMuse and choose Allow when it asks.".into())
+            }
+            _ => {}
+        }
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(&NSString::from_str(title));
+        content.setBody(&NSString::from_str(body));
+        content.setSound(Some(&UNNotificationSound::defaultSound()));
+        let id = match account {
+            Some(a) => format!("reply:{a}"),
+            None => format!("note:{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)),
+        };
+        let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&NSString::from_str(&id), &content, None);
+        let (tx, rx) = mpsc::channel();
+        let done = RcBlock::new(move |err: *mut NSError| {
+            let _ = tx.send(unsafe { err.as_ref() }.map(|e| e.localizedDescription().to_string()));
+        });
+        center().addNotificationRequest_withCompletionHandler(&request, Some(&done));
+        match rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(Some(e)) => Err(e),
+            _ => Ok(()),
+        }
+    }
+}

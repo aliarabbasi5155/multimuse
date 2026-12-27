@@ -26,7 +26,8 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "14.0"
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
     },
     "category": "Productivity",
     "shortDescription": "Several Muse accounts in one window",

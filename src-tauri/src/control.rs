@@ -89,11 +89,15 @@ pub fn start(app: AppHandle) {
                     crate::refresh_menu(&app);
                     json!({ "ok": true })
                 }
+                ("POST", ["notify-test"]) => match crate::notify::show(&app, None, "MultiMuse", "A test notification from the control API.") {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                },
                 ("POST", ["home", id]) => {
                     navigate(&app, id, "home");
                     json!({ "ok": true })
                 }
-                _ => json!({ "error": "unknown route; use GET /state, POST /eval/<id>, /select/<id>, /home/<id>, /layout/<single|columns|grid>, /screen/<add|settings|edit:id>" }),
+                _ => json!({ "error": "unknown route; use GET /state, POST /eval/<id>, /select/<id>, /home/<id>, /layout/<single|columns|grid>, /screen/<add|settings|edit:id>, /notify-test" }),
             };
             let header = tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap();
             let _ = req.respond(tiny_http::Response::from_string(out.to_string()).with_header(header));
