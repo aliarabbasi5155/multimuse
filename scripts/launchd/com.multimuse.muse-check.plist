@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- A daily Muse check on a maintainer's Mac (macOS notification on a problem). Install:
+     sed "s#__REPO__#$PWD#; s#__NODE__#$(command -v node)#" scripts/launchd/com.multimuse.muse-check.plist > ~/Library/LaunchAgents/com.multimuse.muse-check.plist
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.multimuse.muse-check.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.multimuse.muse-check</string>
+  <key>ProgramArguments</key>
+  <array><string>__NODE__</string><string>__REPO__/scripts/muse-check.mjs</string><string>--notify</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>7</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/multimuse-muse-check.log</string>
+  <key>StandardErrorPath</key><string>/tmp/multimuse-muse-check.log</string>
+</dict>
+</plist>

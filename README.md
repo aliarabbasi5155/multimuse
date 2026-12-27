@@ -90,6 +90,19 @@ account's page; its return value comes back as JSON). `scripts/mm` wraps it (`MM
 **Known limits.** When the whole window is covered or minimised, the system pauses its web pages; replies that
 arrive then show when you come back. Windows and Linux builds are compiled by CI but have had less testing.
 
+### When Muse changes its site
+
+MultiMuse relies on a few things in Muse's pages (the message box, the sign-in text, and the
+`data-message-role` / `data-message-id` marks on messages). The app checks them in every signed-in account and
+tells you when one is gone (Settings → Muse compatibility). Maintainers run the same check daily:
+
+```sh
+node scripts/muse-check.mjs           # public checks, plus signed-in ones through a running app's control API
+```
+
+`.github/workflows/muse-check.yml` runs the public part every day; `scripts/launchd/` schedules the full check on
+a Mac (a notification on a problem).
+
 ## Licence
 
 [MIT](LICENSE)

@@ -5,7 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Menu } from "@tauri-apps/api/menu";
-import { Account, Geometry, ICONS, LOGO, PALETTE, Settings, State, colorOf, esc, face, getState, updateFace } from "./shared";
+import { Account, Geometry, ICONS, LOGO, PALETTE, PROJECT, Settings, State, colorOf, esc, face, getState, updateFace } from "./shared";
 
 const root = document.getElementById("app")!;
 let state: State;
@@ -170,6 +170,7 @@ function welcome(): string {
           <li>${ICONS.lock}<div><b>Stays on your computer</b><span>No servers, no tracking. Your accounts talk only to Muse.</span></div></li>
         </ul>
         <button class="primary big" id="first">Add your first account</button>
+        <p class="fine">Also on Android: <a href="#" data-link="${PROJECT}/releases/latest">get the app</a> · iPhone coming soon.</p>
         <p class="fine">MultiMuse is an independent open-source app. It is not made by or affiliated with Meta.</p>
       </div>
     </div>`;
@@ -246,6 +247,21 @@ function settingsScreen(): string {
       <p class="hint-line" id="test-result"></p>
     </section>
     <section>
+      <h2>Muse compatibility</h2>
+      <p class="hint-line">MultiMuse watches every account for changes to Muse's site that would break it, and tells you with a notification.</p>
+      <ul class="compat">${compatRows()}</ul>
+    </section>
+    <section>
+      <h2>On your phone</h2>
+      <div class="row-action">
+        <div><b>${ICONS.phone} Android</b><span>The same accounts side by side, with reply notifications. Android 8 or later.</span></div>
+        <button class="ghost" data-link="${PROJECT}/releases/latest">Get the Android app</button>
+      </div>
+      <div class="row-action">
+        <div><b>${ICONS.phone} iPhone and iPad</b><span>Coming soon.</span></div>
+      </div>
+    </section>
+    <section>
       <h2>Keyboard</h2>
       <dl class="keys">${keys.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     </section>
@@ -260,7 +276,28 @@ function settingsScreen(): string {
   );
 }
 
+/** One line per account: does Muse's page still have what MultiMuse relies on? */
+function compatRows(): string {
+  return state.accounts
+    .map((a) => {
+      const c = state.status[a.id]?.compat;
+      let cls = "wait";
+      let text = "Not checked yet: open its Muse page once.";
+      if (c?.replies === "broken") [cls, text] = ["bad", "Muse changed its site: new replies can't be spotted. An update of MultiMuse fixes this."];
+      else if (c?.state === "unknown") [cls, text] = ["bad", "Muse changed its site: MultiMuse can't tell whether it is signed in."];
+      else if (c?.state === "signed-out") [cls, text] = ["wait", "Sign in to check it."];
+      else if (c?.state === "signed-in" && c.replies === "ok") [cls, text] = ["ok", "Works"];
+      else if (c?.state === "signed-in") [cls, text] = ["ok", "Signed in; replies are checked once a chat has messages."];
+      const icon = cls === "ok" ? ICONS.check : cls === "bad" ? ICONS.alert : "";
+      return `<li class="${cls}"><b>${esc(a.name)}</b><span>${icon}${esc(text)}</span></li>`;
+    })
+    .join("") + (state.accounts.some((a) => state.status[a.id]?.compat?.replies === "broken" || state.status[a.id]?.compat?.state === "unknown")
+      ? `<li class="report"><button class="ghost" data-link="${PROJECT}/issues">Report it</button></li>`
+      : "");
+}
+
 function wireScreen() {
+  root.querySelectorAll<HTMLElement>("[data-link]").forEach((b) => b.addEventListener("click", () => invoke("open_link", { url: b.dataset.link })));
   root.querySelector("#close")?.addEventListener("click", () => openScreen(null));
   root.querySelector("#cancel")?.addEventListener("click", () => openScreen(null));
   root.querySelector("#first")?.addEventListener("click", () => openScreen("add"));

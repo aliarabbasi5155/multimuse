@@ -216,7 +216,7 @@ class MainActivity : Activity() {
     private fun onBridge(id: String, json: String) {
         val o = try { JSONObject(json) } catch (e: Exception) { return }
         when (o.optString("kind")) {
-            "status" -> { needsLogin[id] = o.optBoolean("needsLogin"); render() }
+            "status" -> { needsLogin[id] = o.optBoolean("needsLogin"); checkCompat(id, o.optJSONObject("compat")); render() }
             "avatar" -> decode(o.optString("img"))?.let {
                 if (!avatars.containsKey(id)) prefs.edit().putString("avatar-$id", o.optString("img")).apply()
                 avatars[id] = it
@@ -225,6 +225,27 @@ class MainActivity : Activity() {
             "reply" -> onReply(id, o.optString("text"))
             "focus" -> if (stacked && id != current && id == second) { second = current; current = id; render() }
         }
+    }
+
+    private val compatWarned = mutableSetOf<String>()
+
+    /** Muse changed its site so that something MultiMuse relies on is gone (bridge.js): say so once per run. */
+    private fun checkCompat(id: String, c: JSONObject?) {
+        c ?: return
+        val problem = when {
+            c.optString("replies") == "broken" -> "replies"
+            c.optString("state") == "unknown" -> "state"
+            else -> return
+        }
+        if (!compatWarned.add("$id:$problem")) return
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val name = accounts.find { it.id == id }?.name ?: return
+        val text = if (problem == "replies") "Muse changed its site: MultiMuse can't spot new replies in $name for now. An update of MultiMuse fixes this."
+            else "Muse changed its site: MultiMuse can't tell whether $name is signed in. An update of MultiMuse fixes this."
+        val n = android.app.Notification.Builder(this, "replies").setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle("MultiMuse needs an update").setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build()
+        getSystemService(NotificationManager::class.java).notify("compat:$id:$problem".hashCode(), n)
     }
 
     private fun visibleIds() = listOfNotNull(current, if (stacked) second else null)

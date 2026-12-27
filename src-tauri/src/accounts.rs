@@ -103,6 +103,8 @@ pub struct Shared {
     /// The latest frame of each account's own avatar (a data URL), mirrored live from its Muse page.
     pub avatars: Mutex<HashMap<String, String>>,
     avatar_saved: Mutex<HashSet<String>>,
+    /// Compatibility problems already notified this run ("<account>:<problem>").
+    compat_warned: Mutex<HashSet<String>>,
     pub focused: AtomicBool,
     pub waiting: Mutex<HashMap<u64, mpsc::Sender<Value>>>,
     pub next: AtomicU64,
@@ -616,6 +618,29 @@ fn on_reply(app: &AppHandle, id: &str, text: &str) {
     }
 }
 
+/// Muse changed its page so that something MultiMuse relies on is gone (the page reports it, see bridge.js):
+/// one notification per account and problem in each run; Settings shows it too.
+fn check_compat(app: &AppHandle, id: &str, status: &Value) {
+    let Some(c) = status.get("compat") else { return };
+    let problem = if c["replies"] == "broken" {
+        "replies"
+    } else if c["state"] == "unknown" {
+        "state"
+    } else {
+        return;
+    };
+    if !app.state::<Shared>().compat_warned.lock().unwrap().insert(format!("{id}:{problem}")) {
+        return;
+    }
+    let name = account_name(app, id);
+    let body = if problem == "replies" {
+        format!("Muse changed its site: MultiMuse can't spot new replies in {name} for now, so they bring no notification. An update of MultiMuse fixes this.")
+    } else {
+        format!("Muse changed its site: MultiMuse can't tell whether {name} is signed in. An update of MultiMuse fixes this.")
+    };
+    let _ = app.notification().builder().title("MultiMuse needs an update").body(body).show();
+}
+
 /// A new frame of the account's own avatar: shown live in the rail and the bars; the first one of each run is
 /// kept on disk for the next start.
 fn on_avatar(app: &AppHandle, id: &str, img: &str) {
@@ -822,6 +847,7 @@ pub fn report(app: AppHandle, account: String, kind: String, payload: Value) {
             }
         }
         "status" => {
+            check_compat(&app, &account, &payload);
             s.status.lock().unwrap().insert(account, payload);
             changed(&app);
         }
