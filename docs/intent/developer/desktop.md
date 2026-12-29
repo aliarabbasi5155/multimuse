@@ -8,7 +8,7 @@ covers:
   - src-tauri/tauri.conf.json
   - src-tauri/capabilities/
 verified: 2026-12-29
-code-hash: f34fb49a40b7
+code-hash: 6760683f289e
 ---
 # Desktop app
 
@@ -47,6 +47,9 @@ cover notifications and a local control API for scripts (off in the public build
 - **DSK-7 · Windows and Linux are tested on GitHub: `scripts/smoke.mjs` opens the real app there, checks the main journeys and keeps screenshots.** Why: lighter than a virtual machine on Ali's Mac, and it runs again at every change. Other option: VMware by hand. Cost: about 10 minutes of GitHub time per change of the desktop app. — `ai:claude-code/opus-5.6` 2026-12-29
 - **DSK-5 · Dark design from Google Stitch: near-black neutrals, one violet accent.** — `user:ali` 2026-12-27
 
+- **DSK-8 · Files a Muse page offers go to the Downloads folder, with a notification.** Before, nothing happened on the Mac. ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+- **DSK-9 · Started without internet, the pane says so and tries again every 15 seconds.** Why: it stayed empty until you pressed Muse home. ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+
 ## Watch out
 
 - Keep MultiMuse Dev working: the maintainer's automation reads `GET /state` and uses `/eval`, `/select`, `/home`.
@@ -57,5 +60,6 @@ cover notifications and a local control API for scripts (off in the public build
 
 ## History
 
+- 2026-12-29 · QA for the first version ([QA](https://github.com/aliarabbasi5155/multimuse/issues/17)).
 - 2026-12-29 · First real runs on Windows and Linux; what they showed is fixed ([Windows and Linux](https://github.com/aliarabbasi5155/multimuse/issues/18)).
 - 2026-12-27 · Intent set up.

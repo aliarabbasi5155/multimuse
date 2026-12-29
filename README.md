@@ -36,8 +36,7 @@ Download the latest build for your system from [Releases](../../releases).
 - **Windows 10/11** (needs the WebView2 runtime, already part of Windows 11).
 - **Linux** (AppImage or .deb; WebKitGTK 4.1).
 
-- **Android 8 or later**: an early build (`mobile/android`), with the accounts in a bottom bar and two at once
-  stacked.
+- **Android 8 or later**: the APK. The same accounts side by side, with a bar on each pane.
 - **iPhone and iPad (iOS 17 or later)**: works on the simulator (`mobile/ios`); not in the App Store yet.
 
 ## Use
@@ -83,7 +82,7 @@ cd mobile/ios && xcodegen generate && open MultiMuse.xcodeproj   # the iPhone ap
 - `mobile/android/` the Android app: native Kotlin, one WebView profile per account, the same bridge script.
 - `mobile/ios/` the iPhone and iPad app: native Swift, one WebKit profile per account, the Android app's bridge script.
 - Muse's pages can call exactly one app command (`report`); see `src-tauri/capabilities/`.
-- Pushing a tag `v*` builds macOS, Windows and Linux on GitHub Actions into a draft release.
+- Pushing a tag `v*` builds macOS, Windows, Linux and Android on GitHub Actions into a draft release.
 
 **Local control API** (off by default; Settings → Developers): `127.0.0.1:8162`, every request with
 `Authorization: Bearer <token>` from `control-token` in the app's data folder. `GET /state`,

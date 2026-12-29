@@ -220,15 +220,37 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Shown in an account's pane when Muse can't be opened. It is also used in a data: address: no # and no %.
+const NO_PAGE: &str = "<title>Muse</title><style>body{background:rgb(18,18,20);color:rgb(161,161,170);font:15px/1.6 system-ui,sans-serif;\
+display:grid;place-content:center;height:100vh;margin:0;text-align:center}b{color:rgb(244,244,245);font-size:18px}</style>\
+<body id=mm><div><b>Muse can't be reached</b><br>Check your internet connection. MultiMuse keeps trying.</div>";
+
+/// What the heartbeat runs in each page: its checks; on an error page in Muse's place (Windows: chrome-error:, Linux:
+/// about:blank with a text) our own message, and a new try every 15 seconds.
+const BEAT: &str = r#"(() => {
+  const ours = document.body?.id === "mm";
+  const error = location.protocol === "chrome-error:" || (location.href === "about:blank" && document.body?.innerText.trim());
+  if (!ours && !error) { window.__mm && window.__mm.tick(); return; }
+  if (!ours) document.documentElement.innerHTML = PAGE;
+  window.__mmTries = (window.__mmTries || 0) + 1;
+  if (window.__mmTries % 5 === 0) location.href = "HOME";
+})()"#;
+
 /// Every 3 seconds each Muse page checks its state and new replies. Driven from here because a page's own timers
 /// are throttled while the window is covered, and noticing replies then is the point.
 fn heartbeat(app: AppHandle) {
+    let beat = BEAT.replace("HOME", HOME).replace("PAGE", &serde_json::to_string(NO_PAGE).unwrap());
+    let no_page: tauri::Url = format!("data:text/html;charset=utf-8,{NO_PAGE}").parse().unwrap();
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(3));
         let ids: Vec<String> = app.state::<Shared>().accounts.lock().unwrap().iter().map(|a| a.id.clone()).collect();
         for id in ids {
             if let Some(view) = app.get_webview(&accounts::label(&id)) {
-                let _ = view.eval("window.__mm && window.__mm.tick()");
+                // No address at all: the very first load failed (macOS shows nothing then).
+                if view.url().is_err() {
+                    let _ = view.navigate(no_page.clone());
+                }
+                let _ = view.eval(&beat);
             }
         }
     });

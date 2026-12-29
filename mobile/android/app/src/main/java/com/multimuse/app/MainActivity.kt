@@ -4,9 +4,11 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -19,6 +21,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.text.InputFilter
 import android.text.TextUtils
 import android.transition.ChangeBounds
@@ -33,9 +37,15 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.animation.PathInterpolator
+import android.window.OnBackInvokedDispatcher
+import android.webkit.CookieManager
+import android.webkit.MimeTypeMap
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -45,13 +55,16 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.UUID
 
+private const val HOME = "https://muse.ai/"
 private const val BAR = 48 // dp: the bar above each pane
 private const val BG = "#121214"
 private const val CARD = "#1C1C20"
@@ -86,6 +99,7 @@ class MainActivity : Activity() {
     private var focus: String? = null
     private var stacked = false
     private var foreground = false
+    private var keyboardUp = false
 
     private lateinit var root: FrameLayout
     private lateinit var stage: FrameLayout
@@ -114,9 +128,14 @@ class MainActivity : Activity() {
         }
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("replies", "Muse replies", NotificationManager.IMPORTANCE_DEFAULT))
-        intent?.getStringExtra("account")?.let { current = it }
+        intent?.getStringExtra("account")?.takeIf { id -> accounts.any { it.id == id } }?.let { current = it; if (second == it) second = null }
+        if (stacked && second == null) second = accounts.firstOrNull { it.id != current }?.id
+        // From Android 16 on, the system no longer calls onBackPressed.
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
         render()
     }
+
+    override fun onDestroy() { super.onDestroy(); views.values.forEach { it.destroy() }; views.clear() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -127,10 +146,13 @@ class MainActivity : Activity() {
     override fun onPause() { super.onPause(); foreground = false; save() }
 
     @Deprecated("Back goes back in the Muse page first")
-    override fun onBackPressed() {
+    override fun onBackPressed() = goBack()
+
+    /** Back closes a menu, then goes back in the Muse page, then leaves the app (the accounts keep running). */
+    private fun goBack() {
         if (popover != null) { closePopover(); return }
-        val v = (focus?.takeIf { stacked && it in visibleIds() } ?: current)?.let { views[it] }
-        if (v != null && v.canGoBack()) v.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
+        val v = activeId()?.let { views[it] }
+        if (v != null && v.canGoBack()) v.goBack() else moveTaskToBack(true)
     }
 
     // ---------- storage ----------
@@ -188,16 +210,34 @@ class MainActivity : Activity() {
         }
         v.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                val host = req.url.host ?: return false
+                if (!req.isForMainFrame || req.url.scheme in listOf("about", "blob", "data")) return false
+                val host = req.url.host ?: ""
                 val meta = listOf("muse.ai", "meta.com", "facebook.com", "fbcdn.net", "instagram.com", "whatsapp.com")
-                if (meta.any { host == it || host.endsWith(".$it") }) return false
-                startActivity(Intent(Intent.ACTION_VIEW, req.url)) // other sites: the phone's browser
+                if (URLUtil.isNetworkUrl(req.url.toString()) && meta.any { host == it || host.endsWith(".$it") }) return false
+                // Other sites: the phone's browser. Mail, phone: their apps.
+                try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (e: Exception) { toast("No app on this phone opens this link") }
+                return true
+            }
+            /** No internet: say so, in our own look. Android's error page stays unseen until its text is ours. */
+            private var failed: CharSequence? = null
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, error: WebResourceError) {
+                if (req.isForMainFrame) { failed = error.description; view.alpha = 0f }
+            }
+            /** Android ended the page's process (memory): open it again, or the whole app would close. */
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (views[a.id] === view) views.remove(a.id)
+                stage.removeView(view)
+                view.destroy()
+                stage.postDelayed({ if (!isDestroyed && a in accounts && a.id !in views) { openView(a); render() } }, 2000)
                 return true
             }
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                 bars.filter { it.id == a.id }.forEach { it.nav() }
             }
             override fun onPageFinished(view: WebView, url: String?) {
+                val why = failed
+                failed = null
+                if (why == null) view.alpha = 1f else showNoPage(view, noPage(why))
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) view.evaluateJavascript(bridge, null)
             }
         }
@@ -219,10 +259,60 @@ class MainActivity : Activity() {
                 return try { startActivityForResult(params.createIntent(), 3); true } catch (e: Exception) { pendingFiles = null; false }
             }
         }
-        v.loadUrl("https://muse.ai/")
+        v.setDownloadListener { url, agent, disposition, mime, _ -> download(v, url, agent, disposition, mime) }
+        v.loadUrl(HOME)
         views[a.id] = v
         stage.addView(v, FrameLayout.LayoutParams(0, 0))
     }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    /** Puts our text into Android's error page. That page comes a moment after "finished", and a script sent before is lost: tried a few times. */
+    private fun showNoPage(v: WebView, html: String) {
+        val js = "location.protocol === 'chrome-error:' && !document.getElementById('mm') && !!(document.documentElement.innerHTML = ${JSONObject.quote(html)})"
+        for (ms in listOf(80L, 250L, 600L, 1500L)) v.postDelayed({ v.evaluateJavascript(js) { if (it == "true") v.alpha = 1f } }, ms)
+        v.postDelayed({ v.alpha = 1f }, 1600)
+    }
+
+    private fun noPage(why: CharSequence) = """<meta name=viewport content="width=device-width"><style>body{background:$BG;color:$MUTED;font:16px sans-serif;
+        display:grid;place-content:center;height:90vh;margin:0;text-align:center;padding:0 32px}b{color:$TEXT;font-size:19px;display:block;margin-bottom:8px}
+        a{color:$ACCENT;margin-top:20px;display:block;text-decoration:none;font-weight:600}</style>
+        <div id=mm><b>Muse can't be reached</b>Check your internet connection.<br><small>${TextUtils.htmlEncode(why.toString())}</small><a href="$HOME">Try again</a></div>"""
+
+    /** Files Muse offers go to the phone's Downloads. */
+    private fun download(v: WebView, url: String, agent: String, disposition: String?, mime: String?) {
+        if (!URLUtil.isNetworkUrl(url)) { // made inside the page: only the page can read it (bridge.js answers with "file")
+            v.evaluateJavascript("window.__mmSave && window.__mmSave(${JSONObject.quote(url)})", null)
+            return
+        }
+        try {
+            val name = URLUtil.guessFileName(url, disposition, mime)
+            val r = DownloadManager.Request(Uri.parse(url)).setMimeType(mime).setTitle(name).addRequestHeader("User-Agent", agent)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            val cookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.getProfile(v).cookieManager else CookieManager.getInstance()
+            cookies.getCookie(url)?.let { r.addRequestHeader("Cookie", it) }
+            if (Build.VERSION.SDK_INT >= 29) r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            else r.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name)
+            getSystemService(DownloadManager::class.java).enqueue(r)
+            toast("Downloading $name")
+        } catch (e: Exception) { toast("The file couldn't be downloaded") }
+    }
+
+    /** A file made inside the page, as a data URL. */
+    private fun saveFile(name: String, data: String) = Thread {
+        val saved = try {
+            val mime = data.substringAfter("data:").substringBefore(";").substringBefore(",").ifEmpty { "application/octet-stream" }
+            val file = name.replace(Regex("[/\\\\:*?\"<>|]"), "_").ifBlank { "Muse-${System.currentTimeMillis()}.${MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"}" }
+            val bytes = Base64.decode(data.substringAfter(","), Base64.DEFAULT)
+            if (Build.VERSION.SDK_INT >= 29) {
+                val row = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, file); put(MediaStore.Downloads.MIME_TYPE, mime) }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, row)!!
+                contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+            } else File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), file).writeBytes(bytes)
+            file
+        } catch (e: Exception) { null }
+        runOnUiThread { toast(if (saved != null) "$saved saved to Downloads" else "The file couldn't be saved") }
+    }.start()
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         if (code == 2) {
@@ -250,6 +340,7 @@ class MainActivity : Activity() {
                 updateFaces(id)
             }
             "reply" -> onReply(id, o.optString("text"))
+            "file" -> if (o.has("data")) saveFile(o.optString("name"), o.optString("data")) else toast("The file couldn't be saved")
             // Touching a pane only moves the focus line there: swapping the panes mid-swipe moved the wrong one.
             "focus" -> if (stacked && id != focus && id in visibleIds()) { focus = id; bars.forEach { b -> b.id?.let { b.line.setBackgroundColor(color(if (it == focus) ACCENT else LINE)) } } }
         }
@@ -278,7 +369,13 @@ class MainActivity : Activity() {
 
     private fun visibleIds() = listOfNotNull(current, if (stacked) second else null)
 
-    private fun clearVisible() { visibleIds().forEach { unread.remove(it) } }
+    /** The pane you last touched. */
+    private fun activeId() = focus?.takeIf { stacked && it in visibleIds() } ?: current
+
+    private fun clearVisible() {
+        val notes = getSystemService(NotificationManager::class.java)
+        visibleIds().forEach { unread.remove(it); notes.cancel(it.hashCode()) }
+    }
 
     private fun onReply(id: String, text: String) {
         if (foreground && id in visibleIds()) return
@@ -315,6 +412,8 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 30) {
                 val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
                 view.setPadding(b.left, b.top, b.right, b.bottom)
+                val up = insets.isVisible(WindowInsets.Type.ime())
+                if (up != keyboardUp) { keyboardUp = up; stage.post { place(false) } }
             }
             insets
         }
@@ -338,7 +437,7 @@ class MainActivity : Activity() {
         }
         root.addView(stage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
-        stage.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) place(false) }
+        stage.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB -> if (b - t != oldB - oldT || r - l != oldR - oldL) stage.post { place(false) } }
     }
 
     /** A round, quiet icon button with the system's touch ripple. */
@@ -460,42 +559,47 @@ class MainActivity : Activity() {
         val shown = visibleIds().mapNotNull { id -> accounts.find { it.id == id } }
         bars.forEachIndexed { i, b ->
             val acc = shown.getOrNull(i)
-            if (acc == null) { b.view.visibility = View.GONE; b.id = null } else { b.bind(acc, stacked && acc.id == (focus?.takeIf { it in visibleIds() } ?: current)); b.view.visibility = View.VISIBLE }
+            if (acc == null) { b.view.visibility = View.GONE; b.id = null } else { b.bind(acc, stacked && acc.id == activeId()); b.view.visibility = View.VISIBLE }
         }
         empty.visibility = if (accounts.isEmpty()) View.VISIBLE else View.GONE
         place(false)
     }
 
     /**
-     * Lays out the account on screen (or two, one above the other), each under its bar; the others stay alive
-     * behind, invisible. `animate`: the panes glide to their new size and the newcomer fades in.
+     * Lays out the account on screen (or two: one above the other, side by side on a phone on its side or a tablet),
+     * each under its bar; the others stay alive behind, invisible. While you type with two on an upright phone, the
+     * pane you type in takes the room the keyboard leaves. `animate`: the panes glide to their new size and the newcomer fades in.
      */
     private fun place(animate: Boolean) {
         val h = stage.height
-        if (h == 0) return
+        val w = stage.width
+        if (h == 0 || w == 0) return
         if (animate) TransitionManager.beginDelayedTransition(stage, TransitionSet().apply {
             addTransition(ChangeBounds()); addTransition(Fade())
             ordering = TransitionSet.ORDERING_TOGETHER; duration = 260; interpolator = EASE
         })
-        val shown = visibleIds().filter { views.containsKey(it) }
-        val paneH = if (shown.size == 2) h / 2 else h
+        val beside = root.width > root.height || resources.configuration.smallestScreenWidthDp >= 600
+        val ids = visibleIds()
+        val shown = if (keyboardUp && ids.size == 2 && !beside) listOfNotNull(activeId()) else ids
+        val paneH = if (shown.size == 2 && !beside) h / 2 else h
+        val paneW = if (shown.size == 2 && beside) w / 2 else w
+        fun put(v: View, i: Int, top: Int, height: Int) {
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            val left = if (beside) i * paneW else 0
+            val y = (if (beside) 0 else i * paneH) + top
+            if (lp.width == paneW && lp.height == height && lp.leftMargin == left && lp.topMargin == y) return
+            lp.gravity = Gravity.TOP or Gravity.LEFT
+            lp.width = paneW; lp.height = height; lp.leftMargin = left; lp.topMargin = y
+            v.layoutParams = lp
+        }
         views.forEach { (id, v) ->
             val i = shown.indexOf(id)
-            val lp = v.layoutParams as FrameLayout.LayoutParams
-            if (i < 0) {
-                v.visibility = View.INVISIBLE
-            } else {
-                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                lp.height = paneH - dp(BAR)
-                lp.gravity = Gravity.TOP
-                lp.topMargin = i * paneH + dp(BAR)
-                v.layoutParams = lp
-                v.visibility = View.VISIBLE
-            }
+            if (i < 0) v.visibility = View.INVISIBLE else { put(v, i, dp(BAR), paneH - dp(BAR)); v.visibility = View.VISIBLE }
         }
-        bars.forEachIndexed { i, b ->
-            val lp = b.view.layoutParams as FrameLayout.LayoutParams
-            if (lp.topMargin != i * paneH) { lp.topMargin = i * paneH; b.view.layoutParams = lp }
+        bars.forEach { b ->
+            val i = shown.indexOf(b.id)
+            b.view.visibility = if (i < 0) View.GONE else View.VISIBLE
+            if (i >= 0) put(b.view, i, 0, dp(BAR))
             b.view.bringToFront()
         }
     }
@@ -606,7 +710,7 @@ class MainActivity : Activity() {
         val a = accounts.find { it.id == id } ?: return
         val i = accounts.indexOf(a)
         showPopover(anchor, true) { list ->
-            menuRow(list, "Muse home") { views[id]?.loadUrl("https://muse.ai/") }
+            menuRow(list, "Muse home") { views[id]?.loadUrl(HOME) }
             if (accounts.size > 1) menuRow(list, if (stacked) "Show only ${a.name}" else "Show two at once") { focus = id; if (!stacked) current = id; toggleStacked() }
             menuLine(list)
             menuRow(list, "Rename") { addDialog(a) }

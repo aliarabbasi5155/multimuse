@@ -5,9 +5,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Mutex};
-use tauri::webview::{NewWindowResponse, WebviewBuilder};
+use tauri::webview::{Color, DownloadEvent, NewWindowResponse, WebviewBuilder};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl};
 
 use crate::{data_dir, main_window, settings, BAR, HOME, RAIL, SHELL};
@@ -155,6 +156,36 @@ fn profile_bytes(a: &Account) -> Result<[u8; 16], String> {
     uuid::Uuid::parse_str(&a.profile).map(|u| *u.as_bytes()).map_err(|e| format!("{}: bad profile id: {e}", a.name))
 }
 
+/// Files a Muse page offers go to the Downloads folder, with a notification when they are there.
+fn download() -> impl Fn(tauri::Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
+    let files = Mutex::new(HashMap::<String, PathBuf>::new());
+    move |view, event| {
+        match event {
+            DownloadEvent::Requested { url, destination } => {
+                // A system without a known Downloads folder (some Linux ones): the usual place.
+                if let (Err(_), Ok(home), Some(name)) = (view.path().download_dir(), view.path().home_dir(), destination.file_name()) {
+                    let folder = home.join("Downloads");
+                    let _ = fs::create_dir_all(&folder);
+                    *destination = folder.join(name);
+                }
+                files.lock().unwrap().insert(url.to_string(), destination.clone());
+            }
+            DownloadEvent::Finished { url, path, success } => {
+                // macOS doesn't say where the file went; it is where we were told it would go.
+                let file = files.lock().unwrap().remove(url.as_str()).or(path);
+                let name = file.as_deref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "The file".into());
+                let app = view.app_handle().clone();
+                std::thread::spawn(move || {
+                    let (title, body) = if success { ("Saved to Downloads", name) } else { ("Download failed", format!("{name} couldn't be saved.")) };
+                    let _ = crate::notify::show(&app, None, title, &body);
+                });
+            }
+            _ => {}
+        }
+        true
+    }
+}
+
 pub fn open_view(app: &AppHandle, a: &Account) -> Result<(), String> {
     let profile = profile_bytes(a)?;
     let script = BRIDGE.replace("__ACCOUNT__", &serde_json::to_string(&a.id).unwrap());
@@ -162,6 +193,9 @@ pub fn open_view(app: &AppHandle, a: &Account) -> Result<(), String> {
     let me = label(&a.id);
     let builder = WebviewBuilder::new(label(&a.id), WebviewUrl::External(HOME.parse().unwrap()))
         .initialization_script(&script)
+        // Our own background until the page is there, instead of a white flash.
+        .background_color(Color(18, 18, 20, 255))
+        .on_download(download())
         // Pop-ups: Meta's own pages (sign-in) open in place; other sites in the system browser.
         .on_new_window(move |url, _| {
             if is_meta_site(url.host_str()) {

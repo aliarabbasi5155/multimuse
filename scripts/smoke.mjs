@@ -7,7 +7,8 @@
 //
 // The smoke build is an app of its own (com.multimuse.smoke): it never touches the real app's accounts.
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lookup } from "node:dns/promises";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -113,6 +114,16 @@ try {
   check("a notification can be sent", n.ok === true, n);
   await sleep(1500);
   shot("5-notification");
+
+  // A file made by the page, as Muse's own downloads are. Only on GitHub: it lands in the Downloads folder.
+  if (process.env.CI) {
+    const file = join(homedir(), "Downloads", "multimuse-smoke.txt");
+    rmSync(file, { force: true });
+    await run("one", `const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["smoke"])); a.download = "multimuse-smoke.txt"; document.body.append(a); a.click(); a.remove();`);
+    const saved = await until(async () => existsSync(file) && readFileSync(file, "utf8"), 15);
+    check("a file a page offers lands in Downloads", saved === "smoke", saved);
+  }
+
   await call("POST", "/layout/single");
   await call("POST", "/select/two");
   await sleep(1000);
@@ -125,6 +136,30 @@ try {
   check("after a restart the same account is on screen", s.current === "two", s.current);
   const kept = await run("one", `return [localStorage.getItem("mm-smoke"), document.cookie.includes("mmsmoke")]`);
   check("after a restart each account keeps its storage and cookies", kept[0] === "one" && kept[1] === true, kept);
+
+  // Opened without internet: Muse must come by itself once it is back. Only on GitHub: it makes muse.ai unreachable.
+  if (process.env.CI && OS !== "darwin") {
+    // Windows: a dead address for muse.ai. Linux remembers addresses for minutes, so its firewall refuses muse.ai instead.
+    const hosts = "C:\\Windows\\System32\\drivers\\etc\\hosts";
+    const before = OS === "win32" ? readFileSync(hosts, "utf8") : "";
+    const ips = OS === "linux" ? (await lookup("muse.ai", { all: true })).map((a) => a.address) : [];
+    const cut = (on) => {
+      if (OS === "win32") return writeFileSync(hosts, on ? `${before}\n127.0.0.1 muse.ai\n` : before);
+      for (const ip of ips) execFileSync("sudo", [ip.includes(":") ? "ip6tables" : "iptables", on ? "-I" : "-D", "OUTPUT", "-d", ip, "-j", "REJECT"]);
+    };
+    app.kill();
+    await until(async () => app.code !== undefined, 10);
+    cut(true);
+    start();
+    await sleep(12000);
+    const down = await call("GET", "/state");
+    shot("6-no-internet");
+    cut(false);
+    const up = await until(async () => { const x = await call("GET", "/state"); return signedOut(x) && x; }, 60);
+    await sleep(2000);
+    shot("7-internet-back");
+    check("opened without internet, Muse comes once it is back", !signedOut(down) && up && typeof up !== "string", { down: down.status, up: up?.status ?? up });
+  }
 } catch (e) {
   check("the checks ran to the end", false, String(e?.stack ?? e));
   shot("x-error");

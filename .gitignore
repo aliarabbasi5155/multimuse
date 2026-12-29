@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 src-tauri/target/
 src-tauri/gen/
@@ -9,6 +9,7 @@ mobile/android/build/
 mobile/android/app/build/
 mobile/android/.idea/
 *.apk
+*.jks
 AGENTS.local.md
 __pycache__/
 mobile/ios/MultiMuse.xcodeproj/

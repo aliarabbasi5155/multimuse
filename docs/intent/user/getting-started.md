@@ -2,7 +2,7 @@
 covers:
   - src/main.ts
 verified: 2026-12-29
-code-hash: 2be632ea75cc
+code-hash: 2b0f9dd1111a
 ---
 # Getting started
 
@@ -19,4 +19,6 @@ MultiMuse keeps all your Muse accounts in one window, each signed in on its own.
 
 - Accounts you aren't looking at keep running: you get a notification and a red number when their Muse replies.
 - Settings (⌘,) turn notifications on or off and can show the first words of each reply.
+- Files your Muse makes for you are saved in your Downloads folder.
+- No internet when you open MultiMuse? It says so and Muse appears by itself once you are connected.
 - Your sign-ins stay on your computer; MultiMuse talks only to Muse.

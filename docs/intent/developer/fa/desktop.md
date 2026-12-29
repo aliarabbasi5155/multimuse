@@ -1,6 +1,6 @@
 ---
 source: ../desktop.md
-source-hash: ac265e95a90c
+source-hash: b40cf640967e
 translated-with: copilot:auto
 translated: 2026-12-29
 ---
@@ -38,6 +38,9 @@ translated: 2026-12-29
 - **DSK-7 · Windows و Linux روی GitHub test می‌شوند: `scripts/smoke.mjs` app واقعی را آنجا باز می‌کند، main journeyها را check می‌کند و screenshotها را نگه می‌دارد.** چرا: از virtual machine روی Mac علی سبک‌تر است و در هر change دوباره اجرا می‌شود. گزینه دیگر: VMware به صورت hand by hand. هزینه: حدود 10 دقیقه GitHub time برای هر change از desktop app. — `ai:claude-code/opus-5.6` 2026-12-29
 - **DSK-5 · design تیره از Google Stitch: neutralهای نزدیک به مشکی، یک accent بنفش.** — `user:ali` 2026-12-27
 
+- **DSK-8 · فایل‌هایی که یک Muse page ارائه می‌کند به پوشه Downloads می‌روند و یک notification نمایش داده می‌شود.** قبلاً در Mac هیچ اتفاقی نمی‌افتاد. ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+- **DSK-9 · اگر بدون internet شروع شود، pane این موضوع را نشان می‌دهد و هر 15 ثانیه یک بار retry می‌کند.** دلیل: تا زمانی که Muse home را نمی‌زدید، خالی می‌ماند. ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+
 ## حواست باشد
 
 - MultiMuse Dev را سالم نگه دار: automation نگه‌دارنده `GET /state` را می‌خواند و از `/eval`، `/select`، `/home` استفاده می‌کند.
@@ -47,6 +50,7 @@ translated: 2026-12-29
 
 ## تاریخچه
 
+- 2026-12-29 · QA نسخه اول ([QA](https://github.com/aliarabbasi5155/multimuse/issues/17)).
 - 2026-12-29 · اولین runهای واقعی روی Windows و Linux؛ آنچه نشان دادند fix شده‌اند ([Windows and Linux](https://github.com/aliarabbasi5155/multimuse/issues/18)).
 - 2026-12-27 · intent تنظیم شد.
 
@@ -71,12 +75,15 @@ b19fb4f2c7
 4de52aacbd
 b0063ca25d
 34aa40257b
+86fcff43a8
+55c51a508c
 d602a47b3e
 93e380d5a9
 d16a169b1a
 a9637873ae
 4576b2840a
 82084b6149
+f8ead3fefb
 40ced16ca7
 b83fb10911
 -->
