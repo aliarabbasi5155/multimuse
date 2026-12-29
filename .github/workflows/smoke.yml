@@ -5,7 +5,7 @@ on:
   pull_request:
     paths: [src/**, src-tauri/**, scripts/smoke.mjs, .github/workflows/smoke.yml, package-lock.json]
   workflow_dispatch:
-  push: { branches: [feature/17-windows-linux] } # while this is being built
+  push: { branches: [feature/18-windows-linux] } # while this is being built
 concurrency:
   group: smoke-${{ github.ref }}
   cancel-in-progress: true
