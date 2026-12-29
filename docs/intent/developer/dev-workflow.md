@@ -5,8 +5,8 @@ covers:
   - scripts/intent_translate.py
   - scripts/intent_tasks.py
   - docs/intent/tracker.toml
-verified: 2026-12-27
-code-hash: 6190cf8fed83
+verified: 2026-12-29
+code-hash: a310bd58c9e3
 ---
 # Dev workflow
 
@@ -28,8 +28,9 @@ for the docs: [README.md](README.md).
 - **DEV-3 · Tasks in the GitHub project `aliarabbasi5155/7`, through `scripts/intent_tasks.py`.** The Linear project (team `PRJ`, project `MultiMuse`) exists, but Linear refused new issues (its plan's issue limit is reached), so Linear is off in `tracker.toml` until there is room. — `user:ali` 2026-12-27
 - **DEV-4 · Two desktop builds.** The public app (`com.multimuse.desktop`, control API off by default) and "MultiMuse Dev" (`com.multimuse.dev`, control API on, its own accounts), which the maintainer's automation uses; Dev follows the current version. — `user:ali` 2026-12-27
 - **DEV-5 · Branches `<type>/<number>-<slug>` from `main`; one PR per task; squash merge only on the maintainer's OK; branches are kept.** — `user:ali` 2026-12-17
-- **DEV-6 · Checks before a commit:** `npm run build`, `cargo clippy -q -- -D warnings` (and `cargo test -q`) in `src-tauri`, `./gradlew assembleDebug` in `mobile/android`. — `ai:claude-code/opus-5.5` 2026-12-27
+- **DEV-6 · Checks before a commit:** `npm run build`, `cargo clippy -q -- -D warnings` (and `cargo test -q`) in `src-tauri`, `./gradlew assembleDebug` in `mobile/android`; on GitHub: the desktop app on Windows and Linux (DSK-7), the iPhone app (IOS-4). — `ai:claude-code/opus-5.5` 2026-12-27
 
 ## History
 
+- 2026-12-29 · Windows, Linux and iPhone are opened and checked on GitHub.
 - 2026-12-27 · Intent set up.

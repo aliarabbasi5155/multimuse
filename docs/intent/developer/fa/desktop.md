@@ -1,6 +1,6 @@
 ---
 source: ../desktop.md
-source-hash: fede59175397
+source-hash: b40cf640967e
 translated-with: copilot:auto
 translated: 2026-12-29
 ---
