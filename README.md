@@ -21,7 +21,8 @@
   <a href="#for-developers">For developers</a>
 </p>
 
-<p align="center"><img src="docs/screenshots/desktop.png" width="880" alt="MultiMuse on macOS: four Muse accounts in a grid, each with its own sign-in" /></p>
+<p align="center"><img src="docs/screenshots/desktop.png" width="880" alt="MultiMuse on macOS: four Muse accounts side by side in a grid, each with its own chat" /></p>
+<p align="center"><sub>The chats in these pictures are made up.</sub></p>
 
 > MultiMuse is an independent open-source project. It is not made by, endorsed by or affiliated with Meta. Meta's terms apply to every account you
 > sign in, so check that you may use the accounts you add.
