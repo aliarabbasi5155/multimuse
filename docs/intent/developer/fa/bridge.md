@@ -1,6 +1,6 @@
 ---
 source: ../bridge.md
-source-hash: f863d0426e78
+source-hash: d1755728bd58
 translated-with: copilot:auto
 translated: 2026-12-29
 ---
@@ -21,6 +21,7 @@ translated: 2026-12-29
 - Sign-in page: یک style sheet همه چیز را جز logo Muse، form و legal links hide می‌کند، در حالی که form در advertising page Muse قرار می‌گیرد (`landing-hero-title`). فقط اگر form از pane taller باشد scroll انجام می‌شود.
 - جواب‌ها: پیام‌ها `data-message-role="assistant"` و یک `data-message-id` یکتا دارند؛ جواب ۳ ثانیه بعد از ظاهر شدن خوانده می‌شود؛ پیام‌هایی که از قبل موقع باز شدن صفحه آنجا هستند، یا کلی پیام یک‌باره (چت دیگری باز شده)، history حساب می‌شوند.
 - Avatar: ویدئو یا تصویر avatar صفحه، چند بار در ثانیه از طریق یک canvas کوچک کپی می‌شود.
+- تلفن‌ها: وقتی صفحه از روی صفحه خارج می‌شود (`__mmPark`)، app به آن اطلاع می‌دهد؛ ویدیوی avatar آن pause می‌شود تا battery ذخیره شود. iPhone app از copy اپلیکیشن Android استفاده می‌کند.
 
 </details>
 
@@ -51,6 +52,7 @@ fd481795d0
 6d427fe324
 98e77ee9a4
 e306865993
+bbd6ac4bb4
 fb355bd0ad
 32490a85df
 759cc23682

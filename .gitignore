@@ -11,3 +11,6 @@ mobile/android/.idea/
 *.apk
 AGENTS.local.md
 __pycache__/
+mobile/ios/MultiMuse.xcodeproj/
+mobile/ios/MultiMuse/Info.plist
+mobile/ios/build/

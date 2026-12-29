@@ -3,7 +3,7 @@ covers:
   - src-tauri/src/bridge.js
   - mobile/android/app/src/main/assets/bridge.js
 verified: 2026-12-29
-code-hash: 3e78a04651c0
+code-hash: 5680ea8ab700
 ---
 # Muse bridge
 
@@ -25,6 +25,7 @@ here, so this is what breaks when Muse changes its pages.
 - Replies: messages carry `data-message-role="assistant"` and a unique `data-message-id`; a reply is read 3 s after
   it appears; messages already there when a page opens, or many at once (another chat opened), are history.
 - Avatar: the page's avatar video or picture, copied through a small canvas a few times a second.
+- Phones: the app tells a page when it goes off screen (`__mmPark`); its avatar video pauses, to save the battery. The iPhone app uses the Android app's copy.
 
 </details>
 
