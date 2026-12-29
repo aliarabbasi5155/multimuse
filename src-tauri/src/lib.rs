@@ -152,6 +152,20 @@ pub(crate) fn show_main(app: &AppHandle) {
     let _ = w.set_focus();
 }
 
+/// Moves the window so that all of it is on its screen, clear of the taskbar (small laptop screens).
+fn keep_on_screen(window: &Window) {
+    let (Ok(Some(screen)), Ok(at), Ok(size)) = (window.current_monitor(), window.outer_position(), window.outer_size()) else { return };
+    let room = screen.work_area();
+    let fit = |at: i32, len: u32, from: i32, all: u32| at.min(from + all as i32 - len as i32).max(from);
+    let to = tauri::PhysicalPosition::new(
+        fit(at.x, size.width, room.position.x, room.size.width),
+        fit(at.y, size.height, room.position.y, room.size.height),
+    );
+    if to != at {
+        let _ = window.set_position(to);
+    }
+}
+
 fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let s = app.state::<Shared>();
     *s.settings.lock().unwrap() = settings::load(app);
@@ -172,6 +186,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     let window = builder.build()?;
+    keep_on_screen(&window);
     // The menu comes before the pages: on Linux it lies in the window above them, and pages that are already there
     // when it appears are drawn at the wrong height.
     refresh_menu(app);

@@ -7,7 +7,7 @@
 //
 // The smoke build is an app of its own (com.multimuse.smoke): it never touches the real app's accounts.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -27,7 +27,9 @@ let app;
 let failed = 0;
 const check = (name, ok, more = "") => {
   if (!ok) failed++;
-  console.log(`${ok ? "ok  " : "FAIL"}  ${name}${more && !ok ? `: ${typeof more === "string" ? more : JSON.stringify(more)}` : ""}`);
+  const line = `${ok ? "ok  " : "FAIL"}  ${name}${more && !ok ? `: ${typeof more === "string" ? more : JSON.stringify(more)}` : ""}`;
+  console.log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${line}\n`); // on the run's page
 };
 
 function start() {
@@ -83,8 +85,8 @@ try {
   const g = (await call("GET", "/state")).geometry;
   const size = await run("one", "return [innerWidth, innerHeight]");
   check("the page fills its pane", Math.abs(size[0] - g.panes[0].w) < 3 && Math.abs(size[1] - (g.panes[0].h - g.bar)) < 3, { size, pane: g.panes[0] });
-  const win = await run("one", "return { w: outerWidth, h: outerHeight, sw: screen.availWidth, sh: screen.availHeight }");
-  check("the window fits the screen", g.area.x + g.area.w <= win.sw + 1 && g.area.y + g.area.h <= win.sh + 1, { area: g.area, win });
+  const win = await run("one", "return { y: screenY, sw: screen.availWidth, sh: screen.availTop + screen.availHeight }");
+  check("the window fits the screen", g.area.x + g.area.w <= win.sw + 1 && win.y + g.area.h <= win.sh + 1, { area: g.area, win });
   check("the page is dark, like the app", await run("one", `return matchMedia("(prefers-color-scheme: dark)").matches`));
   const clean = await run("one", `const p = document.querySelector('[data-testid="native-auth-access-pane"]');
     return { form: !!p && p.getBoundingClientRect().height > 100, extras: [...document.querySelectorAll('[data-pel-click="landing_get_apps_click"], a[href*="get.microsoft.com"]')].some((e) => e.getClientRects().length),
