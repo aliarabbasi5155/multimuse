@@ -1,6 +1,6 @@
 ---
 covers: []
-verified: 2026-12-27
+verified: 2026-12-29
 code-hash: e3b0c44298fc
 ---
 # Product
@@ -9,7 +9,7 @@ code-hash: e3b0c44298fc
 
 MultiMuse keeps several Muse accounts (Meta's AI agent, https://muse.ai) signed in side by side in one window, each
 in its own browsing profile, with reply notifications, so one person can run many Muses at once. Desktop app
-(macOS first; Windows and Linux built by CI) and a first Android app; iOS comes next. Open source, independent,
+(macOS first; Windows and Linux built by CI), an Android app, and an iPhone app that waits for an Apple account. Open source, independent,
 not affiliated with Meta. Stage: v0.2, not published yet; the repo is private until the maintainer makes it public.
 
 ## User story
@@ -23,7 +23,7 @@ not affiliated with Meta. Stage: v0.2, not published yet; the repo is private un
 - **PRD-2 · Licence MIT.** Why: the most common permissive licence for apps like this. — `ai:claude-code/opus-5.5` 2026-12-27 · Default
 - **PRD-3 · Independent and says so; no personal data in the repo.** Accounts, sign-ins and names live only in the app's data folders. — `user:ali` 2026-12-27
 - **PRD-4 · The name must show that the app is about Muse: MuseDeck.** "MultiMuse" is taken by other apps (a creator app on iOS and Android, multimuse.com; a roleplay site, multimuse.app); no app is called MuseDeck, a few small sites use the word. The logo must also make the link to Muse clear, without Meta's own mark. — `user:ali` 2026-12-27
-- **PRD-5 · Platforms: macOS, Windows, Linux, Android; iOS next.** — `user:ali` 2026-12-27
+- **PRD-5 · Platforms of the first version: macOS, Windows, Linux, Android and iPhone.** — `user:ali` 2026-12-29 (History: 2026-12-27 "iOS next")
 - **PRD-6 · The website starts on GitHub Pages under the maintainer's account, with an ordinary email; a domain only when needed.** — `approved:ali` 2026-12-27
 
 ## Open questions
@@ -34,4 +34,5 @@ not affiliated with Meta. Stage: v0.2, not published yet; the repo is private un
 
 ## History
 
+- 2026-12-29 · The iPhone joins the first version's platforms.
 - 2026-12-27 · Intent set up.

@@ -1,0 +1,30 @@
+# Builds the iPhone app and drives it on a simulator (mobile/ios/UITests), with screenshots in the run's artifacts.
+# Only when the phone app changes: macOS minutes count ten times on a private repo.
+name: iPhone
+on:
+  pull_request:
+    paths: [mobile/ios/**, mobile/android/app/src/main/assets/bridge.js, .github/workflows/ios.yml]
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ui-tests:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd mobile/ios && xcodegen generate
+      - name: UI tests
+        run: |
+          UD=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')][-1])")
+          cd mobile/ios && xcodebuild -project MultiMuse.xcodeproj -scheme MultiMuse -destination "id=$UD" -derivedDataPath build -resultBundlePath result.xcresult test 2>&1 | grep -E 'error|Test Case|TEST|BUILD'; exit ${PIPESTATUS[0]}
+      - name: Screenshots
+        if: always()
+        run: cd mobile/ios && xcrun xcresulttool export attachments --path result.xcresult --output-path shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: mobile/ios/shots, retention-days: 14 }

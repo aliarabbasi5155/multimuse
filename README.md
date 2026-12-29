@@ -37,7 +37,8 @@ Download the latest build for your system from [Releases](../../releases).
 - **Linux** (AppImage or .deb; WebKitGTK 4.1).
 
 - **Android 8 or later**: an early build (`mobile/android`), with the accounts in a bottom bar and two at once
-  stacked. iOS is not supported yet.
+  stacked.
+- **iPhone and iPad (iOS 17 or later)**: works on the simulator (`mobile/ios`); not in the App Store yet.
 
 ## Use
 
@@ -72,6 +73,7 @@ npm install
 npx tauri dev                     # run from source (Vite on 127.0.0.1:8161)
 npx tauri build                   # installers for this system
 cd mobile/android && ./gradlew assembleDebug   # the Android app (Android Studio's JDK and SDK)
+cd mobile/ios && xcodegen generate && open MultiMuse.xcodeproj   # the iPhone app (Xcode, brew install xcodegen)
 ```
 
 - `src/` our page, the shell (`index.html`, `main.ts`): it lies under the Muse pages and draws the account rail,
@@ -79,6 +81,7 @@ cd mobile/android && ./gradlew assembleDebug   # the Android app (Android Studio
 - `src-tauri/src/` the app: window and menu (`lib.rs`), accounts and their web views (`accounts.rs`),
   settings, the control API (`control.rs`), and `bridge.js`, the small script that runs in each Muse page.
 - `mobile/android/` the Android app: native Kotlin, one WebView profile per account, the same bridge script.
+- `mobile/ios/` the iPhone and iPad app: native Swift, one WebKit profile per account, the Android app's bridge script.
 - Muse's pages can call exactly one app command (`report`); see `src-tauri/capabilities/`.
 - Pushing a tag `v*` builds macOS, Windows and Linux on GitHub Actions into a draft release.
 
