@@ -8,7 +8,7 @@ covers:
   - src-tauri/tauri.conf.json
   - src-tauri/capabilities/
 verified: 2026-12-29
-code-hash: 79d2571a3054
+code-hash: 6760683f289e
 ---
 # Desktop app
 

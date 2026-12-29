@@ -71,8 +71,7 @@
   //   "broken" when Muse shows messages (their screen-reader labels) but none carries them, else "unknown".
   let unknownSince = 0;
   function compat(needsLogin) {
-    // Not on Muse's first page, or on a "no internet" page in its place (no scripts at all).
-    if (location.pathname !== "/" || !document.scripts.length) { unknownSince = 0; return null; }
+    if (location.pathname !== "/") { unknownSince = 0; return null; }
     let state = signedIn ? "signed-in" : needsLogin ? "signed-out" : "";
     if (!state) {
       unknownSince = unknownSince || Date.now();

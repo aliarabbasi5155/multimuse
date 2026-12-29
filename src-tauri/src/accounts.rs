@@ -162,6 +162,12 @@ fn download() -> impl Fn(tauri::Webview, DownloadEvent<'_>) -> bool + Send + Syn
     move |view, event| {
         match event {
             DownloadEvent::Requested { url, destination } => {
+                // A system without a known Downloads folder (some Linux ones): the usual place.
+                if let (Err(_), Ok(home), Some(name)) = (view.path().download_dir(), view.path().home_dir(), destination.file_name()) {
+                    let folder = home.join("Downloads");
+                    let _ = fs::create_dir_all(&folder);
+                    *destination = folder.join(name);
+                }
                 files.lock().unwrap().insert(url.to_string(), destination.clone());
             }
             DownloadEvent::Finished { url, path, success } => {

@@ -3,7 +3,7 @@ covers:
   - src-tauri/src/bridge.js
   - src-tauri/src/accounts.rs
 verified: 2026-12-29
-code-hash: fa8b2bb06f3b
+code-hash: 9c116e535390
 ---
 # A Muse replies in an account you aren't looking at
 
