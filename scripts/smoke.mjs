@@ -7,6 +7,7 @@
 //
 // The smoke build is an app of its own (com.multimuse.smoke): it never touches the real app's accounts.
 import { execFileSync, spawn } from "node:child_process";
+import { lookup } from "node:dns/promises";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
@@ -138,18 +139,25 @@ try {
 
   // Opened without internet: Muse must come by itself once it is back. Only on GitHub: it makes muse.ai unreachable.
   if (process.env.CI && OS !== "darwin") {
-    const hosts = OS === "win32" ? "C:\\Windows\\System32\\drivers\\etc\\hosts" : "/etc/hosts";
-    const write = (text) => (OS === "win32" ? writeFileSync(hosts, text) : execFileSync("sudo", ["tee", hosts], { input: text, stdio: ["pipe", "ignore", "inherit"] }));
-    const before = readFileSync(hosts, "utf8");
+    // Windows: a dead address for muse.ai. Linux remembers addresses for minutes, so its firewall refuses muse.ai instead.
+    const hosts = "C:\\Windows\\System32\\drivers\\etc\\hosts";
+    const before = OS === "win32" ? readFileSync(hosts, "utf8") : "";
+    const ips = OS === "linux" ? (await lookup("muse.ai", { all: true })).map((a) => a.address) : [];
+    const cut = (on) => {
+      if (OS === "win32") return writeFileSync(hosts, on ? `${before}\n127.0.0.1 muse.ai\n` : before);
+      for (const ip of ips) execFileSync("sudo", [ip.includes(":") ? "ip6tables" : "iptables", on ? "-I" : "-D", "OUTPUT", "-d", ip, "-j", "REJECT"]);
+    };
     app.kill();
     await until(async () => app.code !== undefined, 10);
-    write(`${before}\n127.0.0.1 muse.ai\n`);
+    cut(true);
     start();
     await sleep(12000);
     const down = await call("GET", "/state");
     shot("6-no-internet");
-    write(before);
+    cut(false);
     const up = await until(async () => { const x = await call("GET", "/state"); return signedOut(x) && x; }, 60);
+    await sleep(2000);
+    shot("7-internet-back");
     check("opened without internet, Muse comes once it is back", !signedOut(down) && up && typeof up !== "string", { down: down.status, up: up?.status ?? up });
   }
 } catch (e) {
