@@ -1,5 +1,5 @@
-// Runs in every Muse page of the Android app (document start, muse.ai only). Same job as the desktop bridge:
-// report signed-in state, new Muse replies and the account's live avatar to the app, through `MultiMuse`.
+// Runs in every Muse page of the Android and iPhone apps (document start, muse.ai only). Same job as the desktop
+// bridge: report signed-in state, new Muse replies and the account's live avatar to the app, through `MultiMuse`.
 (function () {
   if (!/(^|\.)muse\.ai$/.test(location.hostname) || window.__mmBridge) return;
   window.__mmBridge = true;
@@ -113,14 +113,17 @@
   setInterval(() => { if (!got) avatarFrame(); }, 1000);
   setInterval(avatarFrame, 60000);
 
-  // Muse's looping avatar video keeps playing in accounts that aren't on screen: pause it there.
-  document.addEventListener("visibilitychange", () => {
+  // Muse's looping avatar video keeps playing in accounts that aren't on screen: pause it there. Android hides those
+  // pages (visibilitychange); on iPhone they lie outside the screen and the app calls __mmPark.
+  function park(parked) {
     document.querySelectorAll("video").forEach((v) => {
       if (v.srcObject) return; // a call's video, never touched
-      if (document.hidden) { if (!v.paused) { v.dataset.mmPaused = "1"; v.pause(); } }
+      if (parked) { if (!v.paused) { v.dataset.mmPaused = "1"; v.pause(); } }
       else if (v.dataset.mmPaused) { delete v.dataset.mmPaused; v.play().catch(() => {}); }
     });
-  });
+  }
+  window.__mmPark = park;
+  document.addEventListener("visibilitychange", () => park(document.hidden));
 
   const seen = new Set();
   const pending = new Map();
