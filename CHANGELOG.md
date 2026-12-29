@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased)
 
+- Muse's sign-in page is clean: its logo, the form and the legal links, without the long advertising page and
+  without scrolling, on the computer and the phone.
+- Fixed: on a computer or phone set to another language than English, signed-out accounts weren't recognised and
+  MultiMuse wrongly said "Muse changed its site".
 - Layouts: one account, side by side, or a grid, with as many accounts on screen as you like; drag the dividers
   to resize the panes (double-click: equal sizes); ⌘-click an account to show it beside the others; ⌘⌥1–3.
 - Each signed-in account's icon is its Muse's live, animated avatar.

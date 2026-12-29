@@ -13,7 +13,13 @@ android {
         versionName = "0.2.3"
     }
     buildTypes {
+        // Debug builds install beside the real app, with their own accounts.
+        debug {
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appLabel"] = "MultiMuse Dev"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "MultiMuse"
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
         }
