@@ -4,7 +4,6 @@ name: iPhone
 on:
   pull_request:
     paths: [mobile/ios/**, mobile/android/app/src/main/assets/bridge.js, .github/workflows/ios.yml]
-  push: { branches: [feature/7-iphone-app] } # while this is being built
   workflow_dispatch:
 concurrency:
   group: ios-${{ github.ref }}

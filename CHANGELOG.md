@@ -6,6 +6,8 @@
   without scrolling, on the computer and the phone.
 - Fixed: on a computer or phone set to another language than English, signed-out accounts weren't recognised and
   MultiMuse wrongly said "Muse changed its site".
+- First iPhone and iPad app (`mobile/ios`, iOS 17 or later): the same bar and menus as on Android, two accounts at
+  once, badges and reply notifications. It runs on the simulator; it is not in the App Store yet.
 - Layouts: one account, side by side, or a grid, with as many accounts on screen as you like; drag the dividers
   to resize the panes (double-click: equal sizes); ⌘-click an account to show it beside the others; ⌘⌥1–3.
 - Each signed-in account's icon is its Muse's live, animated avatar.

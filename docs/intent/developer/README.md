@@ -68,6 +68,7 @@ project's `AGENTS.md` applies.
 | [desktop.md](desktop.md) | The desktop app: window, rail, panes and layouts, settings, notifications, control API | DSK |
 | [bridge.md](bridge.md) | What runs inside Muse's pages: sign-in state, replies, avatars, compatibility checks | BRG |
 | [android.md](android.md) | The Android app | AND |
+| [iphone.md](iphone.md) | The iPhone and iPad app | IOS |
 
 A big piece of work is a parent task with sub-tasks, each on its own branch (DEV-3).
 

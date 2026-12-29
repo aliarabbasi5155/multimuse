@@ -1,7 +1,7 @@
 # Where MultiMuse's tasks live (intent v5, scripts/intent_tasks.py).
 intent_version = "5.2.0"  # the intent-system version this project follows (sync-project.sh)
 backends = ["github"]   # Linear: project MultiMuse exists, but the free plan is at its issue limit (2026-12-27)
-areas = ["Product", "Dev workflow", "Desktop app", "Muse bridge", "Android app"]
+areas = ["Product", "Dev workflow", "Desktop app", "Muse bridge", "Android app", "iPhone app"]
 
 [github]
 project = "aliarabbasi5155/7"
