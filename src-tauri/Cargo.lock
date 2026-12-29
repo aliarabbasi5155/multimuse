@@ -1953,6 +1953,7 @@ name = "multimuse"
 version = "0.2.0"
 dependencies = [
  "block2",
+ "gtk",
  "objc2",
  "objc2-foundation",
  "objc2-user-notifications",

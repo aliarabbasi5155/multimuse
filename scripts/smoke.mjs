@@ -83,6 +83,8 @@ try {
   const g = (await call("GET", "/state")).geometry;
   const size = await run("one", "return [innerWidth, innerHeight]");
   check("the page fills its pane", Math.abs(size[0] - g.panes[0].w) < 3 && Math.abs(size[1] - (g.panes[0].h - g.bar)) < 3, { size, pane: g.panes[0] });
+  const win = await run("one", "return { w: outerWidth, h: outerHeight, sw: screen.availWidth, sh: screen.availHeight }");
+  check("the window fits the screen", g.area.x + g.area.w <= win.sw + 1 && g.area.y + g.area.h <= win.sh + 1, { area: g.area, win });
   check("the page is dark, like the app", await run("one", `return matchMedia("(prefers-color-scheme: dark)").matches`));
   const clean = await run("one", `const p = document.querySelector('[data-testid="native-auth-access-pane"]');
     return { form: !!p && p.getBoundingClientRect().height > 100, extras: [...document.querySelectorAll('[data-pel-click="landing_get_apps_click"], a[href*="get.microsoft.com"]')].some((e) => e.getClientRects().length),
