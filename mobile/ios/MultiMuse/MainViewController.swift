@@ -85,7 +85,7 @@ import WebKit
     }
 
     /// Wide screens (iPad, a phone on its side) put two accounts side by side, tall ones one above the other.
-    private var sideBySide: Bool { stage.bounds.width > stage.bounds.height || traitCollection.horizontalSizeClass == .regular }
+    private var sideBySide: Bool { view.bounds.width > view.bounds.height || traitCollection.horizontalSizeClass == .regular }
 
     private func place() {
         let area = stage.bounds

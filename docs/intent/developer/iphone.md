@@ -2,7 +2,7 @@
 covers:
   - mobile/ios/
 verified: 2026-12-29
-code-hash: 32fc302b94c4
+code-hash: 67b8ba68e054
 ---
 # iPhone app
 
