@@ -6,7 +6,7 @@
 //   node scripts/muse-check.mjs --notify   # also a macOS notification on a problem
 //
 // 1. Without signing in: https://muse.ai/ answers MultiMuse's browser identity, and its sign-in page still has the
-//    text MultiMuse uses to see that an account is signed out.
+//    marks and the text MultiMuse uses to see that an account is signed out and to keep that page clean.
 // 2. Signed in: through the local control API of a running MultiMuse (Settings → Developers → Local control API),
 //    each account's page is checked the way the app itself checks it (bridge.js, `compat`): the message box, the
 //    sign-in text, and the data-message-role / data-message-id marks that reply notifications read.
@@ -19,6 +19,9 @@ import { join } from "node:path";
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const SIGN_IN_TEXT = "Log in or create an account";
+// The sign-in form and the page around it, as bridge.js finds them (in every language).
+const AUTH = "native-auth-access-pane";
+const LANDING = "landing-hero-title";
 const problems = [];
 const lines = [];
 const ok = (m) => lines.push(`ok    ${m}`);
@@ -31,6 +34,10 @@ async function publicChecks() {
   ok("muse.ai opens with MultiMuse's browser identity");
   const html = await res.text();
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => new URL(m[1], "https://muse.ai/").href);
+  if (html.includes(AUTH)) ok("the sign-in form carries its mark (sign-in state in every language)");
+  else bad(`the sign-in form lost its mark (${AUTH}): signed-out accounts are recognised only in English, and the page shows uncleaned`);
+  if (html.includes(LANDING)) ok("the page around the sign-in form can be cleaned");
+  else bad(`the sign-in page changed (${LANDING} is gone): it shows uncleaned, as Muse made it`);
   let found = html.includes(SIGN_IN_TEXT);
   for (const src of scripts) {
     if (found) break;
@@ -38,13 +45,21 @@ async function publicChecks() {
     found = js.includes(SIGN_IN_TEXT);
   }
   if (found) ok(`the sign-in page still says "${SIGN_IN_TEXT}"`);
-  else bad(`the sign-in page no longer says "${SIGN_IN_TEXT}": signed-out accounts won't be recognised`);
+  else bad(`the sign-in page no longer says "${SIGN_IN_TEXT}" (the fallback when the form's mark is gone)`);
+}
+
+/** The part both bridge copies share must be the same in both. */
+function bridgeCopies() {
+  const shared = (file) => /<shared: sign-in>[\s\S]*<\/shared: sign-in>/.exec(readFileSync(new URL(file, import.meta.url), "utf8"))?.[0];
+  const a = shared("../src-tauri/src/bridge.js");
+  if (a && a === shared("../mobile/android/app/src/main/assets/bridge.js")) ok("the shared part of the two bridge copies is the same");
+  else bad("the two bridge.js copies differ in their shared part (<shared: sign-in>)");
 }
 
 // The same probe as bridge.js `compat`, run in each account's page.
 const PROBE = `
   const composer = !!document.querySelector('textarea, [contenteditable="true"]');
-  const signedOut = !composer && /${SIGN_IN_TEXT}/i.test(document.body ? document.body.innerText.slice(0, 4000) : "");
+  const signedOut = !composer && (!!document.querySelector('[data-testid="${AUTH}"]') || /${SIGN_IN_TEXT}/i.test(document.body ? document.body.innerText.slice(0, 4000) : ""));
   const marked = document.querySelectorAll('[data-message-role="assistant"][data-message-id]').length;
   const labelled = [...document.querySelectorAll(".sr-only")].some((e) => /^(User|Assistant) message:/i.test(e.textContent || ""));
   return { path: location.pathname, composer, signedOut, marked, labelled };
@@ -93,6 +108,7 @@ async function signedInChecks() {
   if (!checked) skip("signed-in checks: no running MultiMuse with the control API (Settings → Developers)");
 }
 
+bridgeCopies();
 await publicChecks();
 await signedInChecks();
 console.log(`Muse check ${new Date().toISOString()}\n${lines.join("\n")}`);

@@ -1,8 +1,8 @@
 ---
 covers:
   - src/main.ts
-verified: 2026-12-27
-code-hash: 714e1550cfa0
+verified: 2026-12-29
+code-hash: 2be632ea75cc
 ---
 # Getting started
 
@@ -11,7 +11,7 @@ MultiMuse keeps all your Muse accounts in one window, each signed in on its own.
 ## How to use it
 
 1. Open MultiMuse and click **Add your first account**. Give it a name and a colour.
-2. Sign in to Muse in the page that opens (your mobile number or email, then the code Muse sends you).
+2. Sign in to Muse in the page that opens: type your mobile number or email, press **Continue**, then type the code Muse sends you.
 3. Add more accounts with the **+** button in the left bar (or ⌘N).
 4. Click an account in the left bar to show it. Use the layout button under the accounts to see several at once.
 
