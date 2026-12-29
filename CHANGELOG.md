@@ -12,6 +12,11 @@
   the dark app, a window bigger than small laptop screens, Muse's "get the Windows app" pop-up over the sign-in
   form, and on Linux the bars hidden under the menu.
 - Fixed: pieces of the welcome screen could show between two panes.
+- Files your Muse offers are saved to Downloads, on the computer and the phone (nothing happened before).
+- Opened without internet, MultiMuse says so and Muse appears by itself once you are connected.
+- Android 0.2.4: Back goes back in Muse's page instead of leaving the app (Android 16 and later); two accounts sit side
+  by side when the phone is on its side, and while you type the pane you type in takes all the room; a page that
+  Android ends to save memory opens again instead of closing the app; opening an account clears its notification.
 - Layouts: one account, side by side, or a grid, with as many accounts on screen as you like; drag the dividers
   to resize the panes (double-click: equal sizes); ⌘-click an account to show it beside the others; ⌘⌥1–3.
 - Each signed-in account's icon is its Muse's live, animated avatar.

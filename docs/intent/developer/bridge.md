@@ -3,7 +3,7 @@ covers:
   - src-tauri/src/bridge.js
   - mobile/android/app/src/main/assets/bridge.js
 verified: 2026-12-29
-code-hash: 5680ea8ab700
+code-hash: d9bf578a3e85
 ---
 # Muse bridge
 

@@ -127,6 +127,24 @@
   window.__mmPark = park;
   document.addEventListener("visibilitychange", () => park(document.hidden));
 
+  // Android can't read files the page makes itself (blob: links): the app asks for them here. The file is taken at the
+  // click, because pages often throw the link away right after it.
+  let taken = null;
+  addEventListener("click", (e) => {
+    const a = e.target instanceof Element && e.target.closest("a[download]");
+    if (a && a.href.startsWith("blob:")) taken = { url: a.href, name: a.download, file: fetch(a.href).then((r) => r.blob()) };
+  }, true);
+  window.__mmSave = async (url) => {
+    const t = taken && taken.url === url ? taken : { name: "", file: fetch(url).then((r) => r.blob()) };
+    try {
+      const file = await t.file;
+      if (file.size > 60e6) throw new Error("too big");
+      const reader = new FileReader();
+      reader.onload = () => post({ kind: "file", name: t.name, data: reader.result });
+      reader.readAsDataURL(file);
+    } catch (e) { post({ kind: "file" }); }
+  };
+
   const seen = new Set();
   const pending = new Map();
   let quietUntil = Date.now() + 8000;

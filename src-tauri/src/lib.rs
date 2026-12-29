@@ -220,15 +220,34 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Shown in an account's pane when macOS couldn't open Muse (it shows nothing by itself; Windows and Linux have a page).
+const NO_PAGE: &str = "data:text/html;charset=utf-8,<title>Muse</title><style>body{background:%23121214;color:%23a1a1aa;font:15px/1.6 system-ui;\
+display:grid;place-content:center;height:100vh;margin:0;text-align:center}b{color:%23f4f4f5;font-size:18px}</style>\
+<body id=mm><div><b>Muse can't be reached</b><br>Check your internet connection. MultiMuse keeps trying.</div>";
+
+/// What the heartbeat runs in each page: its checks, or, on an error page instead of Muse, a new try every 15 seconds.
+const BEAT: &str = r#"(() => {
+  const lost = document.body?.id === "mm" || location.protocol === "chrome-error:"
+    || (location.href === "HOME" && document.readyState === "complete" && !document.scripts.length);
+  if (!lost) { window.__mm && window.__mm.tick(); return; }
+  window.__mmTries = (window.__mmTries || 0) + 1;
+  if (window.__mmTries % 5 === 0) location.href = "HOME";
+})()"#;
+
 /// Every 3 seconds each Muse page checks its state and new replies. Driven from here because a page's own timers
 /// are throttled while the window is covered, and noticing replies then is the point.
 fn heartbeat(app: AppHandle) {
+    let beat = BEAT.replace("HOME", HOME);
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(3));
         let ids: Vec<String> = app.state::<Shared>().accounts.lock().unwrap().iter().map(|a| a.id.clone()).collect();
         for id in ids {
             if let Some(view) = app.get_webview(&accounts::label(&id)) {
-                let _ = view.eval("window.__mm && window.__mm.tick()");
+                // No address at all: the very first load failed (macOS).
+                if view.url().is_err() {
+                    let _ = view.navigate(NO_PAGE.parse().unwrap());
+                }
+                let _ = view.eval(&beat);
             }
         }
     });

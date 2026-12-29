@@ -30,7 +30,7 @@ mod mac {
     use objc2::rc::Retained;
     use objc2::runtime::{Bool, NSObject, ProtocolObject};
     use objc2::{define_class, msg_send, AllocAnyThread};
-    use objc2_foundation::{NSError, NSObjectProtocol, NSString};
+    use objc2_foundation::{NSBundle, NSError, NSObjectProtocol, NSString};
     use objc2_user_notifications::{
         UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent, UNNotification,
         UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationResponse, UNNotificationSettings,
@@ -92,8 +92,16 @@ mod mac {
         UNUserNotificationCenter::currentNotificationCenter()
     }
 
+    /// Apple's framework ends an app that isn't in a bundle (`tauri dev`, the bare binary): not used there.
+    fn bundled() -> bool {
+        NSBundle::mainBundle().bundleIdentifier().is_some()
+    }
+
     /// Sets the delegate and asks macOS for permission (it asks you only the first time).
     pub fn init(app: &AppHandle) {
+        if !bundled() {
+            return;
+        }
         let _ = APP.set(app.clone());
         let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(), init] };
         center().setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
@@ -130,7 +138,7 @@ mod mac {
     /// and use the older mechanism, which macOS shows only while MultiMuse is not the app in front.
     pub fn legacy() -> bool {
         static LEGACY: OnceLock<bool> = OnceLock::new();
-        *LEGACY.get_or_init(|| match status() {
+        *LEGACY.get_or_init(|| !bundled() || match status() {
             Some(UNAuthorizationStatus::Denied) | Some(UNAuthorizationStatus::NotDetermined) | None => !request().0,
             _ => false,
         })

@@ -9,6 +9,7 @@ mobile/android/build/
 mobile/android/app/build/
 mobile/android/.idea/
 *.apk
+*.jks
 AGENTS.local.md
 __pycache__/
 mobile/ios/MultiMuse.xcodeproj/
