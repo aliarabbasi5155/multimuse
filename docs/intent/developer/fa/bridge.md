@@ -21,7 +21,7 @@ translated: 2026-12-29
 - Sign-in page: یک style sheet همه چیز را جز logo Muse، form و legal links hide می‌کند، در حالی که form در advertising page Muse قرار می‌گیرد (`landing-hero-title`). فقط اگر form از pane taller باشد scroll انجام می‌شود.
 - جواب‌ها: پیام‌ها `data-message-role="assistant"` و یک `data-message-id` یکتا دارند؛ جواب ۳ ثانیه بعد از ظاهر شدن خوانده می‌شود؛ پیام‌هایی که از قبل موقع باز شدن صفحه آنجا هستند، یا کلی پیام یک‌باره (چت دیگری باز شده)، history حساب می‌شوند.
 - Avatar: ویدئو یا تصویر avatar صفحه، چند بار در ثانیه از طریق یک canvas کوچک کپی می‌شود.
-- Phones: وقتی صفحه off screen می‌شود (`__mmPark`)، app به آن اطلاع می‌دهد؛ avatar video آن pause می‌شود تا battery ذخیره شود. iPhone app از copy مربوط به Android app استفاده می‌کند.
+- تلفن‌ها: وقتی صفحه از روی صفحه خارج می‌شود (`__mmPark`)، app به آن اطلاع می‌دهد؛ ویدیوی avatar آن pause می‌شود تا battery ذخیره شود. iPhone app از copy اپلیکیشن Android استفاده می‌کند.
 
 </details>
 

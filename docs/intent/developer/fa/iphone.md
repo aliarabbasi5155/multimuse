@@ -7,33 +7,33 @@ translated: 2026-12-29
 
 > ترجمه‌ی ماشینی، برای خواندن راحت‌تر. مرجع، نسخه‌ی انگلیسی است: [iphone.md](../iphone.md)
 
-# iPhone app
+# اپ iPhone
 
 ## خلاصه
 
-یک اپ native برای iPhone و iPad (iOS 17 یا نسخه‌های جدیدتر) که مثل نسخه Android کار می‌کند: یک bar روی هر pane، دو account هم‌زمان، badgeها و reply notificationها، و همیشه dark. هر account پروفایل WebKit مخصوص خود را دارد تا sign-inها با هم قاطی نشوند. روی simulator اجرا می‌شود؛ برای نصب روی iPhone واقعی به Apple developer account نیاز است (Q-PRD-2).
+یک اپ native برای iPhone و iPad (iOS 17 یا جدیدتر) که مثل نسخه Android کار می‌کند: یک bar روی هر pane، دو account هم‌زمان، badgeها و reply notificationها، و همیشه dark. هر account پروفایل WebKit مخصوص خود را دارد، بنابراین sign-inها با هم mix نمی‌شوند. روی simulator اجرا می‌شود؛ نصب روی iPhone واقعی به یک Apple developer account نیاز دارد (Q-PRD-2).
 
 ## User story
 
-> از آنجا که از چند account Muse استفاده می‌کنم، دوست دارم آن‌ها روی iPhone من هم باشند و هر کدام وارد شده باقی بماند. — `user:ali` 2026-12-29
+> به‌عنوان کسی که از چند account Muse استفاده می‌کند، می‌خواهم آن‌ها روی iPhone من هم باشند و هر کدام sign-in بماند. — `user:ali` 2026-12-29
 
 ## نحوه کارکرد
 
-- `Model.swift` accountها و اینکه کدام‌ها روی صفحه هستند را مدیریت می‌کند؛ `MainViewController.swift` paneها، menuها و badgeها را مدیریت می‌کند؛ `AccountPage.swift` صفحه Muse هر account را (linkها، downloadها، callها و errorها) مدیریت می‌کند؛ `PaneBar.swift` bar را مدیریت می‌کند.
-- script داخل صفحه‌های Muse همان فایل اپ Android است (`mobile/android/app/src/main/assets/bridge.js`) و در world جداگانه‌ای اجرا می‌شود که صفحه Muse نمی‌تواند آن را ببیند.
-- صفحه‌هایی که روی صفحه نیستند از آن خارج می‌شوند، نه اینکه hidden شوند: iOS صفحه‌های hidden را توقف می‌کند و باید replyهای آن‌ها بررسی شوند.
+- `Model.swift` accountها و accountهایی را که روی screen هستند نگه می‌دارد؛ `MainViewController.swift` paneها، menuها و badgeها را مدیریت می‌کند؛ `AccountPage.swift` صفحه Muse یک account را مدیریت می‌کند (linkها، downloadها، callها و errorها)؛ `PaneBar.swift` bar را مدیریت می‌کند.
+- Script موجود در صفحه‌های Muse همان فایل اپ Android است (`mobile/android/app/src/main/assets/bridge.js`) و در world جداگانه‌ای اجرا می‌شود که صفحه Muse نمی‌تواند آن را ببیند.
+- صفحه‌هایی که روی screen نیستند خارج از آن منتقل می‌شوند، نه اینکه hide شوند: iOS صفحه‌های hidden را pause می‌کند و replyهای آن‌ها باید detect شوند.
 
 ## تصمیم‌ها
 
-- **IOS-1 · Native Swift، نه Tauri mobile.** دلیل: profileهای جداگانه برای هر account به profile API خودِ WebKit نیاز دارند، مثل Android (AND-1). — `ai:claude-code/opus-5.6` 2026-12-29
-- **IOS-2 · iOS 17 یا نسخه‌های جدیدتر.** دلیل: نسخه‌های قدیمی نمی‌توانند برای هر account یک profile جداگانه و دائمی نگه دارند. — `ai:claude-code/opus-5.6` 2026-12-29
-- **IOS-3 · دو account هم‌زمان: یکی بالا و یکی پایین، کنار هم روی iPad یا گوشی در حالت افقی؛ در گوشی عمودی، هنگام تایپ فقط pane ای که تایپ می‌کنید باقی می‌ماند.** — `ai:claude-code/opus-5.6` 2026-12-29
-- **IOS-4 · تست روی simulator روی GitHub.** دلیل: Ali آیفون ندارد (`user:ali` 2026-12-29)؛ UI testها به تنظیم macOS نیاز دارند که رمز عبور او را می‌پرسد. هزینه: Mac minuteها در private repo ده برابر حساب می‌شوند، پس فقط هنگام تغییر phone app اجرا می‌شود. ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+- **IOS-1 · Native Swift، نه Tauri mobile.** دلیل: profileهای جداگانه برای هر account به profile API خود WebKit نیاز دارند، مثل Android (AND-1). — `ai:claude-code/opus-5.6` 2026-12-29
+- **IOS-2 · iOS 17 یا جدیدتر.** دلیل: نسخه‌های قدیمی‌تر نمی‌توانند برای هر account یک profile جداگانه و lasting نگه دارند. — `ai:claude-code/opus-5.6` 2026-12-29
+- **IOS-3 · دو تا هم‌زمان: یکی بالا و یکی پایین، یا کنار هم روی iPad یا phone در حالت افقی؛ هنگام تایپ روی phone عمودی، فقط pane‌ای که تایپ می‌کنید باقی می‌ماند.** — `ai:claude-code/opus-5.6` 2026-12-29
+- **IOS-4 · روی simulator و روی GitHub تست شده است.** دلیل: Ali iPhone ندارد (`user:ali` 2026-12-29)؛ UI testها به تنظیم Mac نیاز دارند که رمز عبور او را می‌پرسد. هزینه: Mac minuteها در repo خصوصی ده برابر حساب می‌شوند، بنابراین فقط وقتی phone app تغییر کند اجرا می‌شود. ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
 
-## نکات قابل توجه
+## Watch out
 
-- iOS بلافاصله بعد از ترک app آن را pause می‌کند: replyهایی که در آن زمان می‌رسند، هنگام بازگشت نمایش داده می‌شوند. notification در هر زمان نیازمند یک server متعلق به ما است، خلاف «nothing leaves your device» در PRD-3.
-- پروژه Xcode با اجرای `xcodegen generate` در `mobile/ios` generate می‌شود و هرگز edit یا commit نمی‌شود.
+- iOS بلافاصله بعد از ترک app آن را pause می‌کند: replyهایی که در این مدت می‌رسند، هنگام بازگشت نمایش داده می‌شوند. notification در هر زمان نیاز به یک server از خودمان دارد، که با «هیچ چیز از device شما خارج نمی‌شود» در PRD-3 در تضاد است.
+- پروژه Xcode با `xcodegen generate` در `mobile/ios` generate می‌شود و هرگز edit یا commit نمی‌شود.
 
 ## تاریخچه
 

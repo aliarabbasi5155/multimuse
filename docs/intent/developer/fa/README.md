@@ -63,7 +63,7 @@ translated: 2026-12-29
 | [desktop.md](desktop.md) | اپ desktop: پنجره، rail، paneها و layoutها، تنظیمات، اعلان‌ها، control API | DSK |
 | [bridge.md](bridge.md) | آنچه داخل صفحه‌های Muse اجرا می‌شود: وضعیت sign-in، replyها، avatarها، بررسی‌های compatibility | BRG |
 | [android.md](android.md) | اپ Android | AND |
-| [iphone.md](iphone.md) | iPhone و iPad app | IOS |
+| [iphone.md](iphone.md) | اپ iPhone و iPad | iOS |
 
 یک کار بزرگ یک parent task با sub-taskهاست، هر کدام روی branch خودش (DEV-3).
 

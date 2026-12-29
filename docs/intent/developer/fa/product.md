@@ -11,7 +11,7 @@ translated: 2026-12-29
 
 ## Summary
 
-MultiMuse چندین account از Muse (Meta's AI agent، https://muse.ai) را به‌صورت همزمان در یک window، هر کدام در browsing profile خودش، با reply notification، sign in نگه می‌دارد تا یک نفر بتواند چند Muse را هم‌زمان اجرا کند. Desktop app (macOS اول؛ Windows و Linux با CI ساخته می‌شوند)، یک Android app، و یک iPhone app که منتظر Apple account است. Open source، مستقل، و وابسته به Meta نیست. Stage: v0.2، هنوز publish نشده؛ repo تا زمانی که maintainer آن را public کند private است.
+MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کنار هم، sign in شده در یک window نگه می‌دارد؛ هر کدام پروفایل مرورگر خودش را دارد و reply notification دارد، تا یک نفر بتواند هم‌زمان چند Muse را اجرا کند. Desktop app (macOS اول؛ Windows و Linux با CI build می‌شوند)، یک Android app، و یک iPhone app که منتظر یک Apple account است. Open source، مستقل و وابسته به Meta نیست. Stage: v0.2، هنوز published نشده؛ repo تا وقتی maintainer آن را public کند private است.
 
 ## User story
 
@@ -23,7 +23,7 @@ MultiMuse چندین account از Muse (Meta's AI agent، https://muse.ai) را 
 - **PRD-2 · لایسنس MIT.** چرا: رایج‌ترین لایسنس permissive برای appهایی مثل این. — `ai:claude-code/opus-5.5` 2026-12-27 · Default
 - **PRD-3 · مستقل است و همین را می‌گوید؛ هیچ personal data در repo نیست.** اکانت‌ها، sign-inها و اسم‌ها فقط در data folderهای app می‌مانند. — `user:ali` 2026-12-27
 - **PRD-4 · اسم باید نشان دهد که app درباره Muse است: MuseDeck.** "MultiMuse" را appهای دیگری گرفته‌اند (یک creator app در iOS و Android، multimuse.com؛ یک سایت roleplay، multimuse.app)؛ هیچ appی به اسم MuseDeck وجود ندارد، فقط چند سایت کوچک این کلمه را استفاده می‌کنند. logo هم باید ارتباط با Muse را واضح نشان دهد، بدون استفاده از mark خود Meta. — `user:ali` 2026-12-27
-- **PRD-5 · Platforms of the first version: macOS، Windows، Linux، Android و iPhone.** — `user:ali` 2026-12-29 (History: 2026-12-27 "iOS next")
+- **PRD-5 · Platforms of the first version: macOS, Windows, Linux, Android and iPhone.** — `user:ali` 2026-12-29 (History: 2026-12-27 "iOS next")
 - **PRD-6 · وب‌سایت از GitHub Pages زیر اکانت maintainer شروع می‌شود، با یک email معمولی؛ domain فقط وقتی لازم شد.** — `approved:ali` 2026-12-27
 
 ## Open questions
@@ -32,7 +32,7 @@ MultiMuse چندین account از Muse (Meta's AI agent، https://muse.ai) را 
 
 ## History
 
-- 2026-12-29 · iPhone به platforms نسخه‌ی اول اضافه می‌شود.
+- 2026-12-29 · iPhone به Platforms این first version اضافه می‌شود.
 - 2026-12-27 · Intent تنظیم شد.
 
 <!-- translation blocks: hashes of the English blocks above, so unchanged ones stay unchanged
