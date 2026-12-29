@@ -9,7 +9,7 @@ code-hash: e3b0c44298fc
 
 MultiMuse keeps several Muse accounts (Meta's AI agent, https://muse.ai) signed in side by side in one window, each
 in its own browsing profile, with reply notifications, so one person can run many Muses at once. Desktop app
-(macOS first; Windows and Linux built by CI), an Android app, and an iPhone app that waits for an Apple account. Open source, independent,
+(macOS first; Windows and Linux), an Android app, and an iPhone app built from source. Open source, independent,
 not affiliated with Meta. Stage: v0.2, not published yet; the repo is private until the maintainer makes it public.
 
 ## User story
@@ -22,9 +22,12 @@ not affiliated with Meta. Stage: v0.2, not published yet; the repo is private un
 - **PRD-1 · Several Muse accounts in one window, each in its own profile; open source.** — `user:ali` 2026-12-26 (app), 2026-12-27 (open source)
 - **PRD-2 · Licence MIT.** Why: the most common permissive licence for apps like this. — `ai:claude-code/opus-5.5` 2026-12-27 · Default
 - **PRD-3 · Independent and says so; no personal data in the repo.** Accounts, sign-ins and names live only in the app's data folders. — `user:ali` 2026-12-27
-- **PRD-4 · The name must show that the app is about Muse: MuseDeck.** "MultiMuse" is taken by other apps (a creator app on iOS and Android, multimuse.com; a roleplay site, multimuse.app); no app is called MuseDeck, a few small sites use the word. The logo must also make the link to Muse clear, without Meta's own mark. — `user:ali` 2026-12-27
+- **PRD-4 · The name must show that the app is about Muse: MuseDeck.** "MultiMuse" is taken by other apps (a creator app on iOS and Android, multimuse.com; a roleplay site, multimuse.app); no app is called MuseDeck, a few small sites use the word. The logo must also make the link to Muse clear, without Meta's own mark. — `user:ali` 2026-12-27 · *superseded by PRD-7*
 - **PRD-5 · Platforms of the first version: macOS, Windows, Linux, Android and iPhone.** — `user:ali` 2026-12-29 (History: 2026-12-27 "iOS next")
 - **PRD-6 · The website starts on GitHub Pages under the maintainer's account, with an ordinary email; a domain only when needed.** — `approved:ali` 2026-12-27
+- **PRD-7 · The name stays MultiMuse.** MuseDeck turned out to be used by other multi-account Muse tools; MultiMuse is only on a few tiny repos, and the code and package names already use it. The logo must still make the link to Muse clear, without Meta's own mark. — `ai:claude-code/sonnet-5.6` 2026-12-29 · Default (Ali suggested it)
+- **PRD-8 · The first version goes out on GitHub only, as open source; no app stores for now.** — `user:ali` 2026-12-29
+- **PRD-9 · No feature race with other Muse tools; the app stays small, light and easy to use.** — `user:ali` 2026-12-29
 
 ## Open questions
 
@@ -34,5 +37,6 @@ not affiliated with Meta. Stage: v0.2, not published yet; the repo is private un
 
 ## History
 
+- 2026-12-29 · Name stays MultiMuse; GitHub only; README, screenshots and llms.txt for the public repo.
 - 2026-12-29 · The iPhone joins the first version's platforms.
 - 2026-12-27 · Intent set up.
