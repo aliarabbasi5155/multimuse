@@ -29,3 +29,7 @@ objc2-user-notifications = "0.3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
+
+# The same version as Tauri's: to ask how tall the menu bar in the window is.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"

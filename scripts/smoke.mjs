@@ -83,8 +83,9 @@ try {
   const g = (await call("GET", "/state")).geometry;
   const size = await run("one", "return [innerWidth, innerHeight]");
   check("the page fills its pane", Math.abs(size[0] - g.panes[0].w) < 3 && Math.abs(size[1] - (g.panes[0].h - g.bar)) < 3, { size, pane: g.panes[0] });
+  check("the page is dark, like the app", await run("one", `return matchMedia("(prefers-color-scheme: dark)").matches`));
   const clean = await run("one", `const p = document.querySelector('[data-testid="native-auth-access-pane"]');
-    return { form: !!p && p.getBoundingClientRect().height > 100, extras: !!document.querySelector('[data-pel-click="landing_get_apps_click"]')?.offsetParent,
+    return { form: !!p && p.getBoundingClientRect().height > 100, extras: [...document.querySelectorAll('[data-pel-click="landing_get_apps_click"], a[href*="get.microsoft.com"]')].some((e) => e.getClientRects().length),
       scrolls: [...document.querySelectorAll("*")].some((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight && e.scrollHeight > e.clientHeight + 1) }`);
   check("the sign-in page is clean and doesn't scroll", clean.form && !clean.extras && !clean.scrolls, clean);
 

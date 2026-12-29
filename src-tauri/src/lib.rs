@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::webview::WebviewBuilder;
 use tauri::window::{Window, WindowBuilder};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WindowEvent, Wry};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Theme, WebviewUrl, WindowEvent, Wry};
 
 use accounts::Shared;
 
@@ -91,6 +91,36 @@ pub fn refresh_menu(app: &AppHandle) {
     }
 }
 
+/// The height of the menu bar where it takes room from the window's inner size: on Linux. 0 elsewhere.
+#[cfg(target_os = "linux")]
+pub fn menu_height(app: &AppHandle) -> f64 {
+    use gtk::prelude::*;
+    use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
+    static HEIGHT: AtomicI32 = AtomicI32::new(0);
+    let measure = |app: &AppHandle| {
+        let Ok(rows) = main_window(app).default_vbox() else { return };
+        HEIGHT.store(rows.children().iter().filter(|c| c.is::<gtk::MenuBar>()).map(|c| c.preferred_height().1).sum(), SeqCst);
+    };
+    // GTK may only be asked on the main thread; its answer stays the same afterwards.
+    if gtk::is_initialized_main_thread() {
+        measure(app);
+    } else if HEIGHT.load(SeqCst) == 0 {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let app2 = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            measure(&app2);
+            let _ = tx.send(());
+        });
+        let _ = rx.recv_timeout(std::time::Duration::from_secs(1));
+    }
+    HEIGHT.load(SeqCst).into()
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn menu_height(_app: &AppHandle) -> f64 {
+    0.0
+}
+
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "settings" => accounts::show_screen(app, "settings"),
@@ -126,27 +156,35 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let s = app.state::<Shared>();
     *s.settings.lock().unwrap() = settings::load(app);
 
-    let builder = WindowBuilder::new(app, "main").title("MultiMuse").inner_size(1280.0, 860.0).min_inner_size(720.0, 480.0);
+    let list = accounts::load(app);
+    *s.overlay.lock().unwrap() = list.is_empty();
+    *s.avatars.lock().unwrap() = accounts::load_avatars(app, &list);
+    *s.panes.lock().unwrap() = accounts::load_panes(app);
+    *s.accounts.lock().unwrap() = list.clone();
+
+    // Always dark, like our own page: Muse's pages follow the window's theme. Never bigger than the screen.
+    let builder = WindowBuilder::new(app, "main")
+        .title("MultiMuse")
+        .theme(Some(Theme::Dark))
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(720.0, 480.0)
+        .prevent_overflow();
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     let window = builder.build()?;
-    // Added first, so the accounts' pages lie on top of it.
+    // The menu comes before the pages: on Linux it lies in the window above them, and pages that are already there
+    // when it appears are drawn at the wrong height.
+    refresh_menu(app);
+    // Our page is added first, so the accounts' pages lie on top of it.
     let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
     window.add_child(WebviewBuilder::new(SHELL, WebviewUrl::App("index.html".into())), LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, size.height))?;
-
-    let list = accounts::load(app);
     for a in &list {
         if let Err(e) = accounts::open_view(app, a) {
             eprintln!("{e}");
         }
     }
-    *s.overlay.lock().unwrap() = list.is_empty();
-    *s.avatars.lock().unwrap() = accounts::load_avatars(app, &list);
-    *s.panes.lock().unwrap() = accounts::load_panes(app);
-    *s.accounts.lock().unwrap() = list;
     s.focused.store(true, std::sync::atomic::Ordering::SeqCst);
     accounts::layout(app);
-    refresh_menu(app);
 
     let h = app.clone();
     window.on_window_event(move |e| match e {
