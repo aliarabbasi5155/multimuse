@@ -1,0 +1,30 @@
+# MultiMuse
+
+> MultiMuse is a free, open-source app (MIT) for using several Muse accounts (Meta's AI agent, https://muse.ai) at once.
+> Every account stays signed in in its own browser profile, and the accounts run side by side in one window.
+> Desktop: macOS 14+, Windows 10/11, Linux. Mobile: Android 8+, and iPhone/iPad (iOS 17+, built from source).
+> Unofficial: not made by, endorsed by or affiliated with Meta.
+
+Each pane shows Muse's own web app, so Muse looks and works as it does in a browser. MultiMuse is light (about 14 MB
+installed on macOS, 1 MB on Android) because it uses the system's web view. It has no servers and no analytics. It does
+not create accounts, automate them or get around Muse's limits.
+
+Main features: one window for many accounts; side by side or grid layout (two at once on phones); separate cookies and
+storage per account; reply notifications and unread badges; the account's animated Muse avatar; keyboard shortcuts;
+voice calls on the desktop; downloads into the Downloads folder.
+
+## Links
+
+- [README](https://github.com/aliarabbasi5155/multimuse#readme): features, screenshots, install steps, questions
+- [Downloads](https://github.com/aliarabbasi5155/multimuse/releases/latest): macOS, Windows, Linux and Android builds
+- [Changelog](https://github.com/aliarabbasi5155/multimuse/blob/main/CHANGELOG.md): what changed in each version
+- [Licence](https://github.com/aliarabbasi5155/multimuse/blob/main/LICENSE): MIT
+
+## Questions and answers
+
+- How do I use two or more Muse accounts at the same time? Install MultiMuse, add one entry per account, sign in to each
+  once, then choose side by side or grid.
+- Can I run Muse on Linux? MultiMuse runs Muse on Linux (AppImage, .deb, .rpm), with one account or many.
+- Is MultiMuse an official Meta app? No, it is an independent open-source project.
+- Does it see my password? You type it into Muse's own sign-in page; the app does not read what you type into it.
+- Do notifications arrive when the app is closed? No, the app has to be running.
