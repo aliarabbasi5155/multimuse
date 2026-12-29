@@ -1,6 +1,6 @@
 ---
 source: ../product.md
-source-hash: 2aa0f4448847
+source-hash: 5e1774c5b44f
 translated-with: deepseek:deepseek-chat
 translated: 2026-12-29
 ---
@@ -25,7 +25,7 @@ MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کن�
 - **PRD-4 · اسم باید نشان دهد که app درباره Muse است: MuseDeck.** "MultiMuse" را appهای دیگری گرفته‌اند (یک creator app در iOS و Android، multimuse.com؛ یک سایت roleplay، multimuse.app)؛ هیچ appی به اسم MuseDeck وجود ندارد، فقط چند سایت کوچک این کلمه را استفاده می‌کنند. logo هم باید ارتباط با Muse را واضح نشان دهد، بدون استفاده از mark خود Meta. — `user:ali` 2026-12-27 · *superseded by PRD-7*
 - **PRD-5 · Platforms of the first version: macOS, Windows, Linux, Android and iPhone.** — `user:ali` 2026-12-29 (History: 2026-12-27 "iOS next")
 - **PRD-6 · وب‌سایت از GitHub Pages زیر اکانت maintainer شروع می‌شود، با یک email معمولی؛ domain فقط وقتی لازم شد.** — `approved:ali` 2026-12-27
-- **PRD-7 · اسم MultiMuse می‌ماند.** معلوم شد MuseDeck را ابزارهای multi-account دیگر برای Muse استفاده می‌کنند؛ MultiMuse فقط روی چند repo خیلی کوچک است و code و package nameها از قبل همین را استفاده می‌کنند. logo هنوز باید ارتباط با Muse را واضح نشان دهد، بدون استفاده از mark خود Meta. — `ai:claude-code/sonnet-5.6` 2026-12-29 · Default (Ali پیشنهادش داد)
+- **PRD-7 · اسم MultiMuse می‌ماند.** معلوم شد MuseDeck را ابزارهای multi-account دیگر برای Muse استفاده می‌کنند. MultiMuse هم یکتا نیست (اپ‌های PRD-4، و چند repo خیلی کوچک، بعضی‌شان ابزارهای multi-account برای Muse)، ولی code و package nameها از قبل همین را استفاده می‌کنند. logo هنوز باید ارتباط با Muse را واضح نشان دهد، بدون mark خود Meta. — `ai:claude-code/sonnet-5.6` 2026-12-29 · Default (Ali پیشنهادش داد)
 - **PRD-8 · نسخه اول فقط روی GitHub و به‌صورت open source منتشر می‌شود؛ فعلاً هیچ app storeی در کار نیست.** — `user:ali` 2026-12-29
 - **PRD-9 · هیچ feature raceی با ابزارهای دیگر Muse نداریم؛ app کوچک، سبک و ساده برای استفاده می‌ماند.** — `user:ali` 2026-12-29
 
@@ -52,7 +52,7 @@ bdefc5a8c6
 86364de564
 bd807d3a70
 1c9f5a3c53
-87cf7dc44c
+3821c16509
 264ea83ea5
 3ed53166c5
 49f7c7700a
