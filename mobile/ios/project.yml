@@ -56,5 +56,6 @@ schemes:
   MultiMuse:
     build: { targets: { MultiMuse: all, UITests: [test] } }
     run: { config: Debug }
-    test: { config: Debug, targets: [UITests] }
+    # No debugger: attaching one asks for the Mac's password unless its developer mode is on.
+    test: { config: Debug, targets: [UITests], debugEnabled: false }
     archive: { config: Release }
