@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-30)
+
+First public release: macOS, Windows, Linux and Android; the iPhone app builds from source.
 
 - Muse's sign-in page is clean: its logo, the form and the legal links, without the long advertising page and
   without scrolling, on the computer and the phone.
