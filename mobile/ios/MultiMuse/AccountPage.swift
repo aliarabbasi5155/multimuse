@@ -62,7 +62,7 @@ import WebKit
     private func navigated() { delegate?.pageNavigated(id) }
     func goHome() { web.load(URLRequest(url: Self.home)) }
     /// Reloads the page; one that never loaded (no network then) is opened afresh.
-    func reload() { if web.url == nil { goHome() } else { web.reload() } }
+    func reload() { if web.url?.scheme == "https" { web.reload() } else { goHome() } }
 
     /// Not on screen: the page keeps running outside it, its avatar video paused.
     func park(_ on: Bool) {
