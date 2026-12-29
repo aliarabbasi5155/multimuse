@@ -9,13 +9,15 @@
   // Signed out, Muse shows its sign-in form inside a long advertising page. Only Muse's logo, the form and the legal
   // links stay, centred, and nothing scrolls unless the form itself is taller than the pane. Every rule needs the form
   // (AUTH) inside Muse's landing page, so if Muse changes that page it simply shows as Muse made it. All later steps
-  // (code, name, two-factor) happen inside AUTH; Muse's dialogs lie outside <main> and are never touched.
+  // (code, name, two-factor) happen inside AUTH; Muse's dialogs lie outside <main>
+  // and stay, except its "Meet Muse for Windows" advertisement.
   const AUTH = '[data-testid="native-auth-access-pane"]';
   const LANDING = `[aria-labelledby="landing-hero-title"] ${AUTH}`;
   const PAGE = `main:has(${LANDING})`;
   const AREA = `${PAGE} [role="region"]:has(${LANDING})`;
   const CLEAN = `
     ${PAGE} *:not(:has(${AUTH})):not(:has(> ${AUTH}) *):not(img[src*="muse-logo"]):not(footer):not(footer :has(nav)):not(footer nav, footer nav *) { display: none !important; }
+    body:has(${LANDING}) > [data-radix-popper-content-wrapper]:has(a[href*="get.microsoft.com"], [data-pel-click*="upsell"]) { display: none !important; }
     ${AREA} { display: flex !important; flex-direction: column !important; align-items: center !important; box-sizing: border-box !important;
       padding: 20px !important; overflow: hidden auto !important; scrollbar-width: none !important; }
     ${AREA} *:has(${AUTH}):not(:has(> ${AUTH})), ${AREA} footer, ${AREA} footer *:has(nav) { display: contents !important; }
