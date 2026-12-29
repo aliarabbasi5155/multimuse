@@ -1,0 +1,41 @@
+# Opens the real app on Windows and Linux and checks its main journeys (scripts/smoke.mjs), with screenshots to
+# look at (the run's artifacts). Only when the desktop app changes: it takes a few minutes per system.
+name: Smoke
+on:
+  pull_request:
+    paths: [src/**, src-tauri/**, scripts/smoke.mjs, .github/workflows/smoke.yml, package-lock.json]
+  workflow_dispatch:
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Linux libraries and a virtual screen
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xvfb openbox dunst dbus-x11 imagemagick gstreamer1.0-plugins-good gstreamer1.0-libav
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle --config src-tauri/tauri.smoke.conf.json
+      - name: Open it (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- sh -c 'openbox & dunst & sleep 1; node scripts/smoke.mjs smoke'
+      - name: Open it (Windows)
+        if: runner.os == 'Windows'
+        run: node scripts/smoke.mjs smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "smoke-${{ runner.os }}", path: smoke, retention-days: 14 }

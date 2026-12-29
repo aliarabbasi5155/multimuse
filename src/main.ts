@@ -543,10 +543,12 @@ window.addEventListener("keydown", (e) => {
 });
 
 listen("changed", async () => {
+  const before = screen;
   state = await getState();
   if (!state.accounts.length) screen = "welcome";
   else if (!state.overlay) screen = null;
-  render(false);
+  // A closed screen must go: it lies under the Muse pages and would show in the gaps between them.
+  render(screen !== before);
 });
 listen<Geometry>("geometry", (e) => {
   if (!state) return;

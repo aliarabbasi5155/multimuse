@@ -312,7 +312,8 @@ pub fn layout(app: &AppHandle) {
     let w = main_window(app);
     let scale = w.scale_factor().unwrap_or(1.0);
     let Ok(size) = w.inner_size() else { return };
-    let size = size.to_logical::<f64>(scale);
+    let mut size = size.to_logical::<f64>(scale);
+    size.height -= crate::menu_height(app);
     let overlay = *s.overlay.lock().unwrap();
     let accounts = s.accounts.lock().unwrap().clone();
     let panes = {

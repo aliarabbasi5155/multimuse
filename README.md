@@ -91,7 +91,8 @@ cd mobile/ios && xcodegen generate && open MultiMuse.xcodeproj   # the iPhone ap
 account's page; its return value comes back as JSON). `scripts/mm` wraps it (`MM_FLAVOR=desktop`).
 
 **Known limits.** When the whole window is covered or minimised, the system pauses its web pages; replies that
-arrive then show when you come back. Windows and Linux builds are compiled by CI but have had less testing.
+arrive then show when you come back. The Windows and Linux apps are checked automatically with signed-out accounts
+(`scripts/smoke.mjs`); fewer people have used them signed in than the Mac app.
 
 ### When Muse changes its site
 

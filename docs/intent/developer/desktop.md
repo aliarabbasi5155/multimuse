@@ -7,8 +7,8 @@ covers:
   - src-tauri/src/settings.rs
   - src-tauri/tauri.conf.json
   - src-tauri/capabilities/
-verified: 2026-12-27
-code-hash: 0115f1a44446
+verified: 2026-12-29
+code-hash: f34fb49a40b7
 ---
 # Desktop app
 
@@ -43,13 +43,19 @@ cover notifications and a local control API for scripts (off in the public build
 - **DSK-2 · Muse's own pages may call only `report`.** Why: they are a website; they must not drive the app. — `ai:claude-code/opus-5.5` 2026-12-26
 - **DSK-3 · The control API is off in the public build, on in MultiMuse Dev.** — `user:ali` 2026-12-27
 - **DSK-4 · The app asks macOS for the microphone and camera.** Why: Muse's voice calls failed silently without it. — `ai:claude-code/opus-5.5` 2026-12-27
+- **DSK-6 · Dark on every system, also when the computer is in light mode.** Why: Muse's pages follow the window; light pages in our dark window looked broken, and the phones are always dark (AND-2). ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+- **DSK-7 · Windows and Linux are tested on GitHub: `scripts/smoke.mjs` opens the real app there, checks the main journeys and keeps screenshots.** Why: lighter than a virtual machine on Ali's Mac, and it runs again at every change. Other option: VMware by hand. Cost: about 10 minutes of GitHub time per change of the desktop app. — `ai:claude-code/opus-5.6` 2026-12-29
 - **DSK-5 · Dark design from Google Stitch: near-black neutrals, one violet accent.** — `user:ali` 2026-12-27
 
 ## Watch out
 
 - Keep MultiMuse Dev working: the maintainer's automation reads `GET /state` and uses `/eval`, `/select`, `/home`.
+- Linux: the menu bar lies inside the window and its height is part of the window's size; the pages' area is what is
+  left (`menu_height`). The menu must be there before the pages are added, else our page is drawn too high.
+- Our page lies under the Muse pages: whatever it still shows is visible in the gaps between panes.
 - Never take full-screen screenshots while testing; capture only the app's window.
 
 ## History
 
+- 2026-12-29 · First real runs on Windows and Linux; what they showed is fixed ([Windows and Linux](https://github.com/aliarabbasi5155/multimuse/issues/18)).
 - 2026-12-27 · Intent set up.

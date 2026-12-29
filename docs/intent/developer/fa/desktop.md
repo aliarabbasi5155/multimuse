@@ -1,8 +1,8 @@
 ---
 source: ../desktop.md
-source-hash: d320137c723c
-translated-with: deepseek:deepseek-chat
-translated: 2026-12-27
+source-hash: ac265e95a90c
+translated-with: copilot:auto
+translated: 2026-12-29
 ---
 
 > ترجمه‌ی ماشینی، برای خواندن راحت‌تر. مرجع، نسخه‌ی انگلیسی است: [desktop.md](../desktop.md)
@@ -34,15 +34,20 @@ translated: 2026-12-27
 - **DSK-2 · صفحه‌های خود Muse فقط می‌توانند `report` را call کنند.** چرا: آن‌ها یک website هستند؛ نباید app را کنترل کنند. — `ai:claude-code/opus-5.5` 2026-12-26
 - **DSK-3 · control API در build عمومی خاموش است، در MultiMuse Dev روشن.** — `user:ali` 2026-12-27
 - **DSK-4 · app از macOS microphone و camera را درخواست می‌کند.** چرا: بدون آن voice callهای Muse بی‌صدا fail می‌شدند. — `ai:claude-code/opus-5.5` 2026-12-27
+- **DSK-6 · Dark در همه‌ی systemها، حتی وقتی computer در light mode است.** چرا: صفحه‌های Muse از window پیروی می‌کنند؛ صفحه‌های light در window تاریک ما خراب به نظر می‌رسیدند و phoneها همیشه dark هستند (AND-2). ✳️ — `ai:claude-code/opus-5.6` 2026-12-29
+- **DSK-7 · Windows و Linux روی GitHub test می‌شوند: `scripts/smoke.mjs` app واقعی را آنجا باز می‌کند، main journeyها را check می‌کند و screenshotها را نگه می‌دارد.** چرا: از virtual machine روی Mac علی سبک‌تر است و در هر change دوباره اجرا می‌شود. گزینه دیگر: VMware به صورت hand by hand. هزینه: حدود 10 دقیقه GitHub time برای هر change از desktop app. — `ai:claude-code/opus-5.6` 2026-12-29
 - **DSK-5 · design تیره از Google Stitch: neutralهای نزدیک به مشکی، یک accent بنفش.** — `user:ali` 2026-12-27
 
 ## حواست باشد
 
 - MultiMuse Dev را سالم نگه دار: automation نگه‌دارنده `GET /state` را می‌خواند و از `/eval`، `/select`، `/home` استفاده می‌کند.
+- Linux: menu bar داخل window قرار دارد و height آن بخشی از window size است؛ صفحه‌های area باقیمانده را اشغال می‌کنند (`menu_height`). menu باید قبل از اضافه شدن pageها وجود داشته باشد، وگرنه page ما بیش از حد بالا draw می‌شود.
+- page ما زیر pageهای Muse قرار دارد: هر چیزی که هنوز نمایش می‌دهد در gapهای بین paneها دیده می‌شود.
 - هرگز موقع تست full-screen screenshot نگیر؛ فقط پنجره app را capture کن.
 
 ## تاریخچه
 
+- 2026-12-29 · اولین runهای واقعی روی Windows و Linux؛ آنچه نشان دادند fix شده‌اند ([Windows and Linux](https://github.com/aliarabbasi5155/multimuse/issues/18)).
 - 2026-12-27 · intent تنظیم شد.
 
 <!-- translation blocks: hashes of the English blocks above, so unchanged ones stay unchanged
@@ -63,10 +68,15 @@ fb355bd0ad
 1bfd636334
 38f0daa719
 b19fb4f2c7
+4de52aacbd
+b0063ca25d
 34aa40257b
 d602a47b3e
 93e380d5a9
+d16a169b1a
+a9637873ae
 4576b2840a
 82084b6149
+40ced16ca7
 b83fb10911
 -->

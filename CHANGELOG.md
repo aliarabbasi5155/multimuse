@@ -8,6 +8,10 @@
   MultiMuse wrongly said "Muse changed its site".
 - First iPhone and iPad app (`mobile/ios`, iOS 17 or later): the same bar and menus as on Android, two accounts at
   once, badges and reply notifications. It runs on the simulator; it is not in the App Store yet.
+- Windows and Linux: opened and checked for real (screenshots on GitHub at every change). Fixed: light Muse pages in
+  the dark app, a window bigger than small laptop screens, Muse's "get the Windows app" pop-up over the sign-in
+  form, and on Linux the bars hidden under the menu.
+- Fixed: pieces of the welcome screen could show between two panes.
 - Layouts: one account, side by side, or a grid, with as many accounts on screen as you like; drag the dividers
   to resize the panes (double-click: equal sizes); ⌘-click an account to show it beside the others; ⌘⌥1–3.
 - Each signed-in account's icon is its Muse's live, animated avatar.
