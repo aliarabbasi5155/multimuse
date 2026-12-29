@@ -1,8 +1,8 @@
 ---
 source: ../README.md
-source-hash: 5b3cad832fb7
-translated-with: deepseek:deepseek-chat
-translated: 2026-12-27
+source-hash: 28d842f1dcaa
+translated-with: copilot:auto
+translated: 2026-12-29
 ---
 
 > ترجمه‌ی ماشینی، برای خواندن راحت‌تر. مرجع، نسخه‌ی انگلیسی است: [README.md](../README.md)
@@ -63,6 +63,7 @@ translated: 2026-12-27
 | [desktop.md](desktop.md) | اپ desktop: پنجره، rail، paneها و layoutها، تنظیمات، اعلان‌ها، control API | DSK |
 | [bridge.md](bridge.md) | آنچه داخل صفحه‌های Muse اجرا می‌شود: وضعیت sign-in، replyها، avatarها، بررسی‌های compatibility | BRG |
 | [android.md](android.md) | اپ Android | AND |
+| [iphone.md](iphone.md) | اپ iPhone و iPad | iOS |
 
 یک کار بزرگ یک parent task با sub-taskهاست، هر کدام روی branch خودش (DEV-3).
 
@@ -207,6 +208,7 @@ f1107b4e59
 0fca8e217b
 613aa83fd9
 33eeb9cb0d
+bb1d6f13e3
 19073070c0
 79fb382c60
 613bb1676b
