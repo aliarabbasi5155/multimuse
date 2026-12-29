@@ -1,6 +1,6 @@
 ---
 source: ../bridge.md
-source-hash: d1755728bd58
+source-hash: 400f52515a68
 translated-with: copilot:auto
 translated: 2026-12-29
 ---

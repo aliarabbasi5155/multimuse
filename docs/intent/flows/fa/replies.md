@@ -1,6 +1,6 @@
 ---
 source: ../replies.md
-source-hash: 8c464e6dd649
+source-hash: ea99f73254ff
 translated-with: deepseek:deepseek-chat
 translated: 2026-12-27
 ---

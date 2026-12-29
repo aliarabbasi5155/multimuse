@@ -1,6 +1,6 @@
 ---
 source: ../iphone.md
-source-hash: 6f87d6357ffb
+source-hash: 7814ca433322
 translated-with: copilot:auto
 translated: 2026-12-29
 ---
