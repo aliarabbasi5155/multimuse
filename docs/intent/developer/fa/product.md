@@ -1,8 +1,8 @@
 ---
 source: ../product.md
-source-hash: 5e1774c5b44f
+source-hash: 00e9872beae0
 translated-with: deepseek:deepseek-chat
-translated: 2026-12-29
+translated: 2026-12-30
 ---
 
 > ترجمه‌ی ماشینی، برای خواندن راحت‌تر. مرجع، نسخه‌ی انگلیسی است: [product.md](../product.md)
@@ -11,7 +11,7 @@ translated: 2026-12-29
 
 ## Summary
 
-MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کنار هم، sign in شده در یک window نگه می‌دارد؛ هر کدام پروفایل مرورگر خودش را دارد و reply notification دارد، تا یک نفر بتواند هم‌زمان چند Muse را اجرا کند. Desktop app (اول macOS؛ Windows و Linux)، یک Android app، و یک iPhone app که از source build می‌شود. Open source، مستقل و وابسته به Meta نیست. Stage: v0.2، هنوز published نشده؛ repo تا وقتی maintainer آن را public کند private است.
+MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کنار هم، sign in شده در یک window نگه می‌دارد؛ هر کدام پروفایل مرورگر خودش را دارد و reply notification دارد، تا یک نفر بتواند هم‌زمان چند Muse را اجرا کند. Desktop app (اول macOS؛ Windows و Linux)، یک Android app، و یک iPhone app که از source build می‌شود. Open source، مستقل و وابسته به Meta نیست. Stage: v0.2.0، که در 2026-12-30 روی GitHub publish شده است.
 
 ## User story
 
@@ -35,6 +35,7 @@ MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کن�
 
 ## History
 
+- 2026-12-30 · Published: repo عمومی و release 0.2.0؛ عکس‌های README ظاهر واقعی Muse را همراه با گوشی نشان می‌دهند.
 - 2026-12-29 · اسم MultiMuse می‌ماند؛ فقط GitHub؛ README، screenshotها و llms.txt برای repo عمومی.
 - 2026-12-29 · iPhone به Platforms این first version اضافه می‌شود.
 - 2026-12-27 · Intent تنظیم شد.
@@ -42,7 +43,7 @@ MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کن�
 <!-- translation blocks: hashes of the English blocks above, so unchanged ones stay unchanged
 b6e77b3a80
 7f12c8c687
-a305343bd1
+f31c7f0fae
 56cff30eed
 bdefc5a8c6
 32490a85df
@@ -58,6 +59,7 @@ bd807d3a70
 49f7c7700a
 e05a523092
 82084b6149
+ed7e4daa1e
 7347c57a5b
 e56d5322ce
 b83fb10911

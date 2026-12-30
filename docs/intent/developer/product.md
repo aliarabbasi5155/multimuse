@@ -10,7 +10,7 @@ code-hash: e3b0c44298fc
 MultiMuse keeps several Muse accounts (Meta's AI agent, https://muse.ai) signed in side by side in one window, each
 in its own browsing profile, with reply notifications, so one person can run many Muses at once. Desktop app
 (macOS first; Windows and Linux), an Android app, and an iPhone app built from source. Open source, independent,
-not affiliated with Meta. Stage: v0.2, not published yet; the repo is private until the maintainer makes it public.
+not affiliated with Meta. Stage: v0.2.0, published on GitHub on 2026-12-30.
 
 ## User story
 
@@ -37,6 +37,7 @@ not affiliated with Meta. Stage: v0.2, not published yet; the repo is private un
 
 ## History
 
+- 2026-12-30 · Published: public repo and release 0.2.0; the README pictures show Muse's real look, with the phone.
 - 2026-12-29 · Name stays MultiMuse; GitHub only; README, screenshots and llms.txt for the public repo.
 - 2026-12-29 · The iPhone joins the first version's platforms.
 - 2026-12-27 · Intent set up.
