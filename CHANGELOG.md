@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (unreleased)
+
+- New app icon on every platform: a Muse with headphones behind three glass windows (source:
+  `design/icon-art.png`; `design/icon.swift` builds every size from it).
+
 ## 0.2.0 (2026-12-30)
 
 First public release: macOS, Windows, Linux and Android; the iPhone app builds from source.

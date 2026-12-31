@@ -1,8 +1,8 @@
 ---
 source: ../product.md
-source-hash: 00e9872beae0
+source-hash: f9a53dda084a
 translated-with: deepseek:deepseek-chat
-translated: 2026-12-30
+translated: 2026-12-31
 ---
 
 > ترجمه‌ی ماشینی، برای خواندن راحت‌تر. مرجع، نسخه‌ی انگلیسی است: [product.md](../product.md)
@@ -25,9 +25,10 @@ MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کن�
 - **PRD-4 · اسم باید نشان دهد که app درباره Muse است: MuseDeck.** "MultiMuse" را appهای دیگری گرفته‌اند (یک creator app در iOS و Android، multimuse.com؛ یک سایت roleplay، multimuse.app)؛ هیچ appی به اسم MuseDeck وجود ندارد، فقط چند سایت کوچک این کلمه را استفاده می‌کنند. logo هم باید ارتباط با Muse را واضح نشان دهد، بدون استفاده از mark خود Meta. — `user:ali` 2026-12-27 · *superseded by PRD-7*
 - **PRD-5 · Platforms of the first version: macOS, Windows, Linux, Android and iPhone.** — `user:ali` 2026-12-29 (History: 2026-12-27 "iOS next")
 - **PRD-6 · وب‌سایت از GitHub Pages زیر اکانت maintainer شروع می‌شود، با یک email معمولی؛ domain فقط وقتی لازم شد.** — `approved:ali` 2026-12-27
-- **PRD-7 · اسم MultiMuse می‌ماند.** معلوم شد MuseDeck را ابزارهای multi-account دیگر برای Muse استفاده می‌کنند. MultiMuse هم یکتا نیست (اپ‌های PRD-4، و چند repo خیلی کوچک، بعضی‌شان ابزارهای multi-account برای Muse)، ولی code و package nameها از قبل همین را استفاده می‌کنند. logo هنوز باید ارتباط با Muse را واضح نشان دهد، بدون mark خود Meta. — `ai:claude-code/sonnet-5.6` 2026-12-29 · Default (Ali پیشنهادش داد)
+- **PRD-7 · اسم MultiMuse می‌ماند.** معلوم شد MuseDeck را ابزارهای multi-account دیگر برای Muse استفاده می‌کنند. MultiMuse هم یکتا نیست (اپ‌های PRD-4، و چند repo خیلی کوچک، بعضی‌شان ابزارهای multi-account برای Muse)، ولی code و package nameها از قبل همین را استفاده می‌کنند. logo هنوز باید ارتباط با Muse را واضح نشان دهد، بدون mark خود Meta. — `ai:claude-code/sonnet-5.6` 2026-12-29 · Default (Ali پیشنهادش داد) · *جمله‌ی logo با PRD-10 جایگزین شده*
 - **PRD-8 · نسخه اول فقط روی GitHub و به‌صورت open source منتشر می‌شود؛ فعلاً هیچ app storeی در کار نیست.** — `user:ali` 2026-12-29
 - **PRD-9 · هیچ feature raceی با ابزارهای دیگر Muse نداریم؛ app کوچک، سبک و ساده برای استفاده می‌ماند.** — `user:ali` 2026-12-29
+- **PRD-10 · icon تصویر Ali است: یک Muse با headphones پشت سه پنجره‌ی شیشه‌ای، با یک موج آبی.** منبع `design/icon-art.png`. از کاراکتر Meta و موجی شبیه mark خود Meta استفاده می‌کند، پس Meta می‌تواند بخواهد حذفش کند. — `user:ali` 2026-12-31
 
 ## Open questions
 
@@ -35,6 +36,7 @@ MultiMuse چندین Muse account (Meta's AI agent، https://muse.ai) را کن�
 
 ## History
 
+- 2026-12-31 · icon جدید روی همه‌ی platformها، از تصویر Ali.
 - 2026-12-30 · Published: repo عمومی و release 0.2.0؛ عکس‌های README ظاهر واقعی Muse را همراه با گوشی نشان می‌دهند.
 - 2026-12-29 · اسم MultiMuse می‌ماند؛ فقط GitHub؛ README، screenshotها و llms.txt برای repo عمومی.
 - 2026-12-29 · iPhone به Platforms این first version اضافه می‌شود.
@@ -53,12 +55,14 @@ bdefc5a8c6
 86364de564
 bd807d3a70
 1c9f5a3c53
-3821c16509
+eef2b90de8
 264ea83ea5
 3ed53166c5
+9778953730
 49f7c7700a
 e05a523092
 82084b6149
+944c7ae4a5
 ed7e4daa1e
 7347c57a5b
 e56d5322ce
