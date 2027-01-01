@@ -22,6 +22,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Message
 import android.provider.MediaStore
 import android.text.InputFilter
 import android.text.TextUtils
@@ -47,6 +48,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -183,6 +185,12 @@ class MainActivity : Activity() {
 
     // ---------- the accounts' web views ----------
 
+    /** Domains that stay inside the app: Muse itself and every Meta domain its sign-in walks through. */
+    private fun isMetaHost(host: String): Boolean {
+        val meta = listOf("muse.ai", "meta.ai", "meta.com", "facebook.com", "fbcdn.net", "instagram.com", "whatsapp.com")
+        return meta.any { host == it || host.endsWith(".$it") }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun openView(a: Account) {
         val v = WebView(this)
@@ -191,11 +199,20 @@ class MainActivity : Activity() {
             WebViewCompat.setProfile(v, a.profile) // must come before anything else touches the view
         }
         v.setBackgroundColor(Color.parseColor("#121214"))
+        // Meta's sign-in is cross-domain: it sets cookies from another Meta domain and opens its own
+        // window. Without third-party cookies for this account's profile and a real child window for
+        // that step, sign-in stalls on a blank page.
+        val cookies = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            WebViewCompat.getProfile(v).cookieManager
+        } else CookieManager.getInstance()
+        cookies.setAcceptCookie(true)
+        cookies.setAcceptThirdPartyCookies(v, true)
         v.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            setSupportMultipleWindows(false)
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
             // Meta's sign-in turns away pages that say they are an embedded web view.
             userAgentString = userAgentString.replace("; wv", "")
         }
@@ -212,8 +229,7 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 if (!req.isForMainFrame || req.url.scheme in listOf("about", "blob", "data")) return false
                 val host = req.url.host ?: ""
-                val meta = listOf("muse.ai", "meta.com", "facebook.com", "fbcdn.net", "instagram.com", "whatsapp.com")
-                if (URLUtil.isNetworkUrl(req.url.toString()) && meta.any { host == it || host.endsWith(".$it") }) return false
+                if (URLUtil.isNetworkUrl(req.url.toString()) && isMetaHost(host)) return false
                 // Other sites: the phone's browser. Mail, phone: their apps.
                 try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (e: Exception) { toast("No app on this phone opens this link") }
                 return true
@@ -223,6 +239,10 @@ class MainActivity : Activity() {
             override fun onReceivedError(view: WebView, req: WebResourceRequest, error: WebResourceError) {
                 if (req.isForMainFrame) { failed = error.description; view.alpha = 0f }
             }
+            /** A main-frame HTTP error (403/500 from sign-in) is a failed page too, not a blank one. */
+            override fun onReceivedHttpError(view: WebView, req: WebResourceRequest, res: WebResourceResponse) {
+                    if (req.isForMainFrame && res.statusCode >= 400) { failed = "HTTP ${res.statusCode}"; view.alpha = 0f }
+                }
             /** Android ended the page's process (memory): open it again, or the whole app would close. */
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 if (views[a.id] === view) views.remove(a.id)
@@ -242,7 +262,42 @@ class MainActivity : Activity() {
             }
         }
         v.webChromeClient = object : WebChromeClient() {
-            // Voice calls: the page asks for the microphone; the app asks Android once, then grants it.
+            /** Sign-in opens its own window: give it a child web view in the same account profile,
+            full-screen over the pane, closing itself when the page calls window.close(). */
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            val child = WebView(this@MainActivity)
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                WebViewCompat.setProfile(child, a.profile)
+                WebViewCompat.getProfile(child).cookieManager.setAcceptThirdPartyCookies(child, true)
+            } else CookieManager.getInstance().setAcceptThirdPartyCookies(child, true)
+            child.setBackgroundColor(Color.parseColor(BG))
+            child.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                userAgentString = userAgentString.replace("; wv", "")
+            }
+            child.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                    if (!req.isForMainFrame || req.url.scheme in listOf("about", "blob", "data")) return false
+                    val host = req.url.host ?: ""
+                    if (URLUtil.isNetworkUrl(req.url.toString()) && isMetaHost(host)) return false
+                    try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (e: Exception) { toast("No app on this phone opens this link") }
+                    return true
+                }
+            }
+            child.webChromeClient = object : WebChromeClient() {
+                override fun onCloseWindow(window: WebView) {
+                    stage.removeView(window)
+                    window.destroy()
+                }
+            }
+            stage.addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val transport = resultMsg.obj as WebView.WebViewTransport
+            transport.webView = child
+            resultMsg.sendToTarget()
+            return true
+        }
+        // Voice calls: the page asks for the microphone; the app asks Android once, then grants it.
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
                     val needs = mutableListOf<String>()
