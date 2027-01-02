@@ -21,7 +21,7 @@ const LAYOUT_ICON: Record<string, string> = { single: ICONS.single, columns: ICO
 async function refresh() {
   state = await getState();
   document.body.classList.toggle("mac", state.platform === "macos");
-  if (!state.accounts.length) screen = "welcome";
+  if (!state.accounts.length) screen = screen === "add" ? "add" : "welcome";
   else if (!state.overlay) screen = null;
   render();
 }
@@ -545,7 +545,7 @@ window.addEventListener("keydown", (e) => {
 listen("changed", async () => {
   const before = screen;
   state = await getState();
-  if (!state.accounts.length) screen = "welcome";
+  if (!state.accounts.length) screen = screen === "add" ? "add" : "welcome";
   else if (!state.overlay) screen = null;
   // A closed screen must go: it lies under the Muse pages and would show in the gaps between them.
   render(screen !== before);
